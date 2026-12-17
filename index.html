@@ -44,6 +44,8 @@ main{padding:16px 0 40px}
 .seg button{flex:1 1 auto}
 .modes button{font-size:17px;min-height:52px}
 .sp{margin-left:auto}
+label.pickbtn{display:inline-flex;align-items:center;min-height:52px;padding:0 20px;border-radius:12px;background:var(--gold);color:#241000;font-weight:900;font-size:18px;cursor:pointer;border:2px solid var(--gold)}
+label.pickbtn:focus-within,label.pickbtn:hover{filter:brightness(1.08)}
 details.opts summary{cursor:pointer;font-weight:900;min-height:44px;display:flex;align-items:center}
 .scorewrap.lanes{background:#12060c;border-color:#3a1828}
 #lanelbl{position:absolute;left:0;top:0;width:96px;pointer-events:none}
@@ -220,6 +222,7 @@ ol{padding-left:20px}
             <label class="chk"><input type="checkbox" id="loop"> Repetir en bucle (Practicar)</label>
             <label class="chk"><input type="checkbox" id="auto"> Subir velocidad si sale bien</label>
             <label class="chk"><input type="checkbox" id="withsong"> Con la canción <span class="mut small" id="songhint"></span></label>
+          <label for="songfile" class="pickbtn" style="font-size:16px;min-height:44px">🎵 Elegir canción</label>
             <label class="chk"><input type="checkbox" id="manual"> Con Spotify (arranque a mano)</label>
           </div>
         </details>
@@ -318,7 +321,9 @@ ol{padding-left:20px}
     <div class="card" id="songcard">
       <h3>La canción de verdad</h3>
       <p class="small">La app no trae la grabación (tiene derechos de autor). Elige el MP3 de «Abracadabra» que tengáis en el ordenador o el móvil: se queda guardado en este navegador y suena a la velocidad que elijas sin cambiar el tono.</p>
-      <input type="file" id="songfile" accept="audio/*" aria-label="Elegir archivo de la canción">
+      <input type="file" id="songfile" aria-label="Elegir archivo de la canción" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+      <label for="songfile" class="pickbtn">🎵 Elegir la canción (MP3)</label>
+      <p class="small mut" style="margin-top:6px">En el iPad se abre la app <b>Archivos</b>: busca el MP3 en «Descargas», «En mi iPad» o iCloud Drive. Las canciones de Apple Music o Spotify no sirven porque están protegidas.</p>
       <p id="songst" class="mut small">Ninguna canción elegida.</p>
       <label for="songvol" class="small">Volumen de la canción</label>
       <input type="range" id="songvol" min="0" max="1" step="0.05">
@@ -1231,16 +1236,22 @@ const idb = (mode, fn) => new Promise((res, rej) => {
 function useSong(blob, name) {
   if (song.src) URL.revokeObjectURL(song.src);
   song.src = URL.createObjectURL(blob);
-  song.onloadedmetadata = () => { $('songst').textContent = `🎵 ${name} · ${fmt(song.duration)}`; };
-  $('songst').textContent = '🎵 ' + name;
+  song.onloadedmetadata = () => { $('songst').textContent = `✅ ${name} · ${fmt(song.duration)}`; $('songst').className = 'ok small'; };
+  song.onerror = () => { $('songst').textContent = `❌ «${name}» no se puede reproducir. Prueba con un MP3 o M4A sin protección.`; $('songst').className = 'bad small'; };
+  $('songst').textContent = '⏳ Cargando ' + name + '…'; $('songst').className = 'mut small';
+  try { song.load(); } catch (e) {}
   syncUI();
 }
 const fmt = x => isFinite(x) ? `${Math.floor(x / 60)}:${(x % 60).toFixed(1).padStart(4, '0')}` : '—';
 $('songfile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  useSong(f, f.name);
+  let blob = f;
+  try { blob = new Blob([await f.arrayBuffer()], {type:f.type || 'audio/mpeg'}); } catch (err) {}
+  useSong(blob, f.name);
   st.withsong = true; save(); syncUI();
-  try { await idb('readwrite', s => s.put({blob:f, name:f.name}, 'song')); } catch (err) { $('songst').textContent += ' (no se ha podido guardar: habrá que elegirla otra vez)'; }
+  fb('i', '🎵 Canción cargada', st.soff == null ? 'Ahora, en «Batería y ajustes», pulsa «Marcar partes» para ponerla en sincronía' : f.name);
+  e.target.value = '';
+  try { await idb('readwrite', s2 => s2.put({blob, name:f.name}, 'song')); } catch (err) { $('songst').textContent += ' (no se ha podido guardar: habrá que elegirla otra vez)'; }
 };
 idb('readonly', s => s.get('song')).then(v => { if (v && v.blob) useSong(v.blob, v.name || 'canción'); }).catch(() => {});
 $('songvol').oninput = e => { st.svol = +e.target.value; song.volume = st.svol; save(); };

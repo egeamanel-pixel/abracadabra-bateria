@@ -1220,7 +1220,14 @@ addEventListener('keydown', unlock, true);
 window.claude?.use?.('downloads').then(d => { DL = d; if (d && !IOS) $('dlbox').hidden = false; }).catch(() => {});
 if (IOS) $('iosbox').hidden = false;
 /* Navegadores con MIDI del iPad (apps antiguas): el selector con fotos/cámara las cierra; pedimos solo audio */
-function midiAppCheck() { if (IOS && navigator.requestMIDIAccess) { $('songfile').accept = 'audio/*,.mp3,.m4a,.wav,.aac'; $('midiappwarn').hidden = false; } }
+function midiAppCheck() {
+  if (!(IOS && navigator.requestMIDIAccess)) return;
+  document.querySelectorAll('label.pickbtn').forEach(l => l.hidden = true);
+  $('songfile').disabled = true; $('songtest').hidden = true;
+  const w = $('midiappwarn'); w.hidden = false;
+  w.innerHTML = '🎧 En esta app de MIDI no se puede elegir archivo (la app se cierra). Usa <b>Spotify o Música</b>: en «Practicar» marca <b>«Con Spotify o Música»</b>, pon la canción desde el principio, pulsa ▶ Tocar y da <b>4 golpes al ritmo</b> en la batería antes de que entre la batería de la canción.';
+  if (!st.manual && !song.src) { st.manual = true; st.withsong = false; save(); syncUI(); }
+}
 midiAppCheck(); addEventListener('load', midiAppCheck);
 $('dlbtn').onclick = async () => {
   try {

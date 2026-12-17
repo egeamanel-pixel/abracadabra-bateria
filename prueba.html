@@ -1,22 +1,71 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prueba MIDI</title></head>
-<body style="font:20px/1.5 system-ui,sans-serif;background:#fff;color:#000;padding:20px">
-<h1 style="color:#c8102e">✅ La página se abre</h1>
+<body style="font:19px/1.45 system-ui,sans-serif;background:#fff;color:#000;padding:16px;margin:0">
+<h1 style="color:#c8102e;margin:0 0 8px">✅ La página se abre (prueba 3)</h1>
 <p id="a">Comprobando MIDI…</p>
-<button id="b" style="font-size:22px;padding:12px 20px">Conectar batería</button>
-<pre id="c" style="background:#eee;padding:10px;min-height:4em">Golpea un pad…</pre>
-<p><a href="./">Ir a la app de batería</a></p>
+<p>
+<button id="b1" style="font-size:20px;padding:12px 16px;margin:4px">1 · Conectar</button>
+<button id="b2" style="font-size:20px;padding:12px 16px;margin:4px">2 · Conectar (modo completo)</button>
+<button id="b3" style="font-size:20px;padding:12px 16px;margin:4px">3 · Hacer sonar la batería</button>
+</p>
+<p style="margin:4px 0"><b>Golpes recibidos:</b> <span id="n" style="font-size:28px;font-weight:900">0</span></p>
+<pre id="c" style="background:#eee;padding:10px;min-height:5em;white-space:pre-wrap;font-size:15px">Golpea un pad…</pre>
+<p style="margin:4px 0"><b>Detalles</b> (haz captura de pantalla de esto):</p>
+<pre id="d" style="background:#f5f0ff;padding:10px;white-space:pre-wrap;font-size:13px"></pre>
+<p><a href="./?v=3">Ir a la app de batería</a></p>
 <script>
-var a=document.getElementById('a'),c=document.getElementById('c'),n=0,log=[];
+var a=document.getElementById('a'),c=document.getElementById('c'),d=document.getElementById('d'),nEl=document.getElementById('n');
+var n=0,log=[],det=[],access=null,keep=[];
+function info(t){det.push(t);d.textContent=det.join('\n');}
+function on(e){
+  var arr=[];try{arr=Array.prototype.slice.call(e&&e.data!==undefined?e.data:e)}catch(x){}
+  n++;nEl.textContent=n;
+  log.unshift(arr.map(function(x){return(+x).toString(16)}).join(' ')||'(vacío)');log=log.slice(0,10);
+  c.textContent=log.join('\n');
+}
+info('Navegador: '+navigator.userAgent);
+info('requestMIDIAccess: '+(navigator.requestMIDIAccess?'SÍ':'NO')+(navigator.requestMIDIAccess?(' · '+(/native code/.test(String(navigator.requestMIDIAccess))?'nativo':'añadido por la app')):''));
 a.textContent='MIDI en este navegador: '+(navigator.requestMIDIAccess?'SÍ':'NO');
-function on(e){var d=[];try{d=Array.prototype.slice.call(e.data)}catch(x){}n++;log.unshift(d.map(function(x){return(+x).toString(16)}).join(' '));log=log.slice(0,8);c.textContent=n+' mensajes:\n'+log.join('\n')}
-document.getElementById('b').onclick=function(){
- if(!navigator.requestMIDIAccess){a.textContent='Este navegador NO tiene MIDI';return}
- navigator.requestMIDIAccess().then(function(m){
-  var ins=typeof m.inputs==='function'?m.inputs():m.inputs,names=[];
-  ins.forEach(function(i){i.onmidimessage=on;try{i.addEventListener('midimessage',on)}catch(x){}try{i.open&&i.open()}catch(x){}names.push(i.name)});
-  a.textContent=names.length?'Conectada: '+names.join(', '):'MIDI sí, pero no veo ninguna batería';
- },function(err){a.textContent='Error al abrir MIDI: '+err})};
-window.onerror=function(m,u,l){a.textContent='Error: '+m+' (línea '+l+')'};
+function each(coll,fn){
+  if(!coll)return;
+  if(typeof coll==='function')coll=coll();
+  var seen=[];
+  try{coll.forEach(function(v,k){if(v&&typeof v==='object'&&seen.indexOf(v)<0){seen.push(v);fn(v)}else if(k&&typeof k==='object'&&seen.indexOf(k)<0){seen.push(k);fn(k)}})}catch(x){info('forEach falla: '+x)}
+  try{if(coll.values){var it=coll.values(),r;while(!(r=it.next()).done){if(seen.indexOf(r.value)<0){seen.push(r.value);fn(r.value)}}}}catch(x){}
+  try{if(coll.size===undefined&&coll.length!==undefined){for(var i=0;i<coll.length;i++)if(seen.indexOf(coll[i])<0){seen.push(coll[i]);fn(coll[i])}}}catch(x){}
+}
+function bindAll(m){
+  var names=[];
+  each(m.inputs,function(i){
+    keep.push(i);
+    try{i.onmidimessage=on}catch(x){info('onmidimessage falla: '+x)}
+    try{i.addEventListener&&i.addEventListener('midimessage',on)}catch(x){}
+    try{var p=i.open&&i.open();if(p&&p.then)p.then(function(){info('open() OK: '+i.name)},function(e){info('open() error: '+e)})}catch(x){info('open() falla: '+x)}
+    names.push(i.name);
+    info('ENTRADA: '+i.name+' | fabricante: '+i.manufacturer+' | id: '+i.id+' | estado: '+i.state+' | conexión: '+i.connection);
+  });
+  each(m.outputs,function(o){info('SALIDA: '+o.name+' | id: '+o.id+' | estado: '+o.state)});
+  return names;
+}
+function connect(opts){
+  if(!navigator.requestMIDIAccess){a.textContent='Este navegador NO tiene MIDI';return}
+  info('— Conectando '+(opts?'(modo completo)':'')+' —');
+  navigator.requestMIDIAccess(opts).then(function(m){
+    access=m;
+    var names=bindAll(m);
+    a.textContent=names.length?'Conectada: '+names.join(', ')+' · ahora golpea la caja':'MIDI sí, pero no veo ninguna batería';
+    m.onstatechange=function(e){info('Cambio: '+(e.port?e.port.name+' '+e.port.state+' '+e.port.connection:'?'));bindAll(m)};
+    setTimeout(function(){if(!n)info('5 s sin golpes recibidos. ¿Has golpeado algún pad?')},5000);
+  },function(err){a.textContent='Error al abrir MIDI: '+err;info('Error: '+err)});
+}
+document.getElementById('b1').onclick=function(){connect()};
+document.getElementById('b2').onclick=function(){connect({sysex:true})};
+document.getElementById('b3').onclick=function(){
+  if(!access){info('Primero pulsa Conectar');return}
+  var sent=0;
+  each(access.outputs,function(o){try{o.send([0x99,38,110]);setTimeout(function(){o.send([0x89,38,0])},200);sent++;info('Nota de caja enviada a: '+o.name)}catch(x){info('Enviar falla: '+x)}});
+  if(!sent)info('No hay salida MIDI para enviar');
+};
+window.onerror=function(m,u,l){info('Error: '+m+' (línea '+l+')')};
 </script></body></html>

@@ -1233,10 +1233,23 @@ const idb = (mode, fn) => new Promise((res, rej) => {
     r.onerror = () => rej(r.error);
   } catch (e) { rej(e); }
 });
-function useSong(blob, name) {
+/* Mapas ya medidos para grabaciones concretas (por duración): así no hace falta «Marcar partes». */
+const KNOWN = [
+  {dur:223.58, sbpm:126, soff:7.838, lens:[4,16,8,17,16,8,16,9,17], what:'Abracadabra (Official Audio)'}
+];
+function useSong(blob, name, fresh) {
   if (song.src) URL.revokeObjectURL(song.src);
   song.src = URL.createObjectURL(blob);
-  song.onloadedmetadata = () => { $('songst').textContent = `✅ ${name} · ${fmt(song.duration)}`; $('songst').className = 'ok small'; };
+  song.onloadedmetadata = () => {
+    $('songst').textContent = `✅ ${name} · ${fmt(song.duration)}`; $('songst').className = 'ok small';
+    const k = KNOWN.find(k => Math.abs(k.dur - song.duration) < 0.6);
+    if (k && (fresh || st.soff == null)) {
+      st.sbpm = k.sbpm; st.soff = k.soff; st.sfine = 0; st.lens = k.lens.slice(); st.withsong = true;
+      relayout(); syncUI();
+      $('songst').textContent += ' · ✨ ya sincronizada (no hace falta marcar partes)';
+      if (fresh) fb('i', '✨ Canción lista y sincronizada', 'Ve a «Practicar» y toca con la canción');
+    } else if (fresh) fb('i', '🎵 Canción cargada', st.soff == null ? 'Ahora, en «Batería y ajustes», pulsa «Marcar partes» para ponerla en sincronía' : name);
+  };
   song.onerror = () => { $('songst').textContent = `❌ «${name}» no se puede reproducir. Prueba con un MP3 o M4A sin protección.`; $('songst').className = 'bad small'; };
   $('songst').textContent = '⏳ Cargando ' + name + '…'; $('songst').className = 'mut small';
   try { song.load(); } catch (e) {}
@@ -1247,9 +1260,8 @@ $('songfile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   let blob = f;
   try { blob = new Blob([await f.arrayBuffer()], {type:f.type || 'audio/mpeg'}); } catch (err) {}
-  useSong(blob, f.name);
+  useSong(blob, f.name, true);
   st.withsong = true; save(); syncUI();
-  fb('i', '🎵 Canción cargada', st.soff == null ? 'Ahora, en «Batería y ajustes», pulsa «Marcar partes» para ponerla en sincronía' : f.name);
   e.target.value = '';
   try { await idb('readwrite', s2 => s2.put({blob, name:f.name}, 'song')); } catch (err) { $('songst').textContent += ' (no se ha podido guardar: habrá que elegirla otra vez)'; }
 };

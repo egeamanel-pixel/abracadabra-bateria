@@ -326,7 +326,7 @@ ol{padding-left:20px}
       <p class="small mut" style="margin-top:6px">En el iPad se abre la app <b>Archivos</b>: busca el MP3 en «Descargas», «En mi iPad» o iCloud Drive. Las canciones de Apple Music o Spotify no sirven porque están protegidas.</p>
       <p id="midiappwarn" class="small bad" hidden>⚠️ En esta app de MIDI, elegir archivo puede cerrarla. Si se cierra: no elijas archivo; en «Practicar» marca <b>«Con Spotify o Música»</b>, pon la canción en Spotify o Música y da 4 golpes en la batería al ritmo, justo antes de que entre la batería de la canción.</p>
       <div id="songurlbox" class="small" style="margin:8px 0">
-        <label for="songurl"><b>…o pega un enlace a tu MP3</b> (mejor Dropbox: Compartir → Copiar enlace):</label>
+        <label for="songurl"><b>…o pega un enlace a tu MP3</b> (Dropbox u OneDrive: Compartir → Copiar enlace):</label>
         <div class="row" style="gap:6px;margin-top:4px"><input id="songurl" type="url" placeholder="https://drive.google.com/file/d/…" style="flex:1;min-height:44px;font:16px Nunito,sans-serif;border-radius:10px;border:2px solid var(--line);padding:0 10px;background:var(--card);color:var(--ink)"><button id="songurlbtn" type="button" style="min-height:44px">Cargar</button></div>
       </div>
       <div id="songpastebox" class="small" style="margin:8px 0" hidden>
@@ -1356,6 +1356,8 @@ function directUrl(u) {
   u = u.trim();
   let m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([\w-]+)/);
   if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+  if (/sharepoint\.com\//.test(u)) return u + (u.includes('?') ? '&' : '?') + 'download=1';
+  if (/1drv\.ms\/|onedrive\.live\.com\//.test(u)) { try { return 'https://api.onedrive.com/v1.0/shares/u!' + btoa(u).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-') + '/root/content'; } catch (e) { return u; } }
   if (/dropbox\.com\//.test(u)) return u.replace(/([?&])dl=0/, '$1raw=1').replace(/^(?!.*[?&]raw=1)(.*)$/, (x) => x + (x.includes('?') ? '&' : '?') + 'raw=1');
   return u;
 }

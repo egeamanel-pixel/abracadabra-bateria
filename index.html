@@ -135,6 +135,7 @@ ol{padding-left:20px}
   <div class="grid">
     <div class="card kitc">
       <svg id="kit" viewBox="0 0 410 240" role="group" aria-label="Batería: toca un tambor o plato"></svg>
+      <div class="row" style="justify-content:center;margin-top:6px"><button id="micbtn2">🎤 Usar micrófono</button></div>
       <p class="mut small" id="inmsg" style="text-align:center;margin:4px 0 0">Toca los tambores en la pantalla o con el teclado. Conecta la batería en «Batería y ajustes».</p>
     </div>
     <div class="card ctlc">
@@ -216,14 +217,14 @@ ol{padding-left:20px}
       <p class="small mut" style="margin-bottom:2px">Lo que llega de la batería (para comprobar):</p>
       <pre id="midilog" class="small" style="background:#0f0408;border:2px solid var(--line);border-radius:10px;padding:8px;min-height:3em;margin:0;white-space:pre-wrap">Nada todavía. Golpea un pad.</pre>
       <div id="iosbox" hidden>
-        <h3 style="margin-top:12px">En el iPad</h3>
-        <p class="small">Safari no puede leer la batería por USB. Para que el iPad oiga los golpes de verdad:</p>
+        <h3 style="margin-top:12px">En el iPad: usa el micrófono</h3>
+        <p class="small">Safari no lee la batería por USB, y los navegadores «con MIDI» de la App Store se cuelgan con ella. Lo que funciona es el <b>micrófono</b>: mide si golpeas antes, justo o tarde.</p>
         <ol class="small">
-          <li><b>Cable:</b> USB TO HOST de la batería → iPad, con un cable USB-C a USB-B (o el adaptador de cámara Lightning a USB en iPads con Lightning).</li>
-          <li><b>Navegador con MIDI:</b> instala gratis «MIDIWeb Browser» de la App Store y abre en él la dirección web de esta app.</li>
-          <li><b>La app tiene que estar en una dirección web propia</b> (https://…): dentro de Claude el iPad bloquea el USB y el micrófono.</li>
+          <li>Abre la app en <b>Safari</b> desde su dirección web (dentro de Claude el micrófono está bloqueado).</li>
+          <li>Pon el iPad cerca de la batería y pulsa <b>«🎤 Usar micrófono»</b>.</li>
+          <li>Para que el micrófono no oiga la música ni el clic, el sonido del iPad tiene que ir a los <b>auriculares de la batería</b>: une la salida de auriculares del iPad (o un adaptador USB-C a minijack) con la entrada <b>AUX IN</b> de la batería con un cable minijack-minijack.</li>
+          <li>Haz <b>«Calibrar»</b> una vez (abajo) golpeando la caja.</li>
         </ol>
-        <p class="small">Sin eso, en el iPad se puede practicar tocando la batería dibujada en la pantalla o con un teclado.</p>
       </div>
       <div id="dlbox" hidden>
         <p class="note">Si aquí no deja conectar (dentro de Claude el navegador bloquea el USB y el micrófono), descarga la app y ábrela con doble clic en Chrome o Edge: funciona sin internet y guarda los ajustes en ese ordenador.</p>
@@ -256,6 +257,8 @@ ol{padding-left:20px}
       <div class="row"><button id="micbtn">Usar micrófono</button><span id="micst" class="mut small"></span></div>
       <label for="sens" class="small">Sensibilidad</label>
       <input type="range" id="sens" min="0.05" max="0.6" step="0.01">
+      <div aria-hidden="true" style="height:12px;border-radius:6px;background:#0f0408;border:1px solid var(--line);overflow:hidden"><div id="miclvl" style="height:100%;width:0;background:var(--ok)"></div></div>
+      <p class="small mut">La barra verde se mueve con lo que oye. Si salta sola sin golpear, baja la sensibilidad; si no cuenta tus golpes, súbela.</p>
     </div>
 
     <div class="card" id="songcard">
@@ -866,26 +869,45 @@ if (st.midiOk) midiOn(true);
 
 /* ---------- Micrófono ---------- */
 let MIC = null;
-$('micbtn').onclick = async () => {
-  if (MIC) { clearInterval(MIC.iv); MIC.stream.getTracks().forEach(t => t.stop()); MIC = null; $('micbtn').textContent = 'Usar micrófono'; $('micst').textContent = ''; return; }
+function micStop() {
+  if (!MIC) return;
+  clearInterval(MIC.iv); MIC.stream.getTracks().forEach(t => t.stop()); MIC = null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  $('micbtn').textContent = 'Usar micrófono'; $('micbtn2').textContent = '🎤 Usar micrófono'; $('micst').textContent = ''; $('miclvl').style.width = '0';
+}
+async function micStart() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {}
   audio();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
-    const an = ctx.createAnalyser(); an.fftSize = 512;
+    if (ctx.state !== 'running') await ctx.resume();
+    const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0;
     ctx.createMediaStreamSource(stream).connect(an);
     const buf = new Float32Array(an.fftSize);
-    let prev = 0, last = 0;
+    let avg = .002, prev = 0, last = 0, count = 0, shown = 0;
     const iv = setInterval(() => {
       an.getFloatTimeDomainData(buf);
-      let pk = 0; for (const x of buf) pk = Math.max(pk, Math.abs(x));
-      const now = performance.now(), thr = .65 - st.sens;
-      if (pk > thr && prev < thr * .6 && now - last > 80) { last = now; hit(null, now - 6, 'mic'); }
-      prev = pk;
-    }, 6);
+      let e = 0; for (let i = buf.length >> 1; i < buf.length; i++) e += buf[i] * buf[i];
+      e = Math.sqrt(e / (buf.length >> 1));
+      const now = performance.now(), k = .6 - st.sens;
+      const ratio = 1.4 + k * 5, floor = .008 + k * .08;
+      if (e > floor && e > avg * ratio && e > prev * 1.15 && now - last > 70) {
+        last = now; count++;
+        $('micst').textContent = `Escuchando · ${count} golpes oídos`;
+        hit(null, now - 4, 'mic');
+        if (!R || R.mode !== 'play') flashAny();
+      }
+      avg = avg * .993 + e * .007; prev = e;
+      if (now - shown > 60) { shown = now; $('miclvl').style.width = Math.min(100, e * 400) + '%'; }
+    }, 5);
     MIC = {stream, iv};
-    $('micbtn').textContent = 'Apagar micrófono'; $('micst').textContent = 'Escuchando…';
-  } catch (e) { $('micst').textContent = 'No hay permiso para el micrófono aquí.'; showDl(); }
-};
+    $('micbtn').textContent = 'Apagar micrófono'; $('micbtn2').textContent = '🎤 Micrófono encendido'; $('micst').textContent = 'Escuchando…';
+    $('inmsg').textContent = '🎤 Micrófono: mide cuándo golpeas (no qué pad).';
+  } catch (e) { $('micst').textContent = 'No hay permiso para el micrófono aquí. Ábrela en Safari desde su dirección web.'; showDl(); }
+}
+function flashAny() { const p = $('kit'); p.style.filter = 'brightness(1.4)'; setTimeout(() => p.style.filter = '', 90); }
+$('micbtn').onclick = () => MIC ? micStop() : micStart();
+$('micbtn2').onclick = () => MIC ? micStop() : micStart();
 $('sens').oninput = e => { st.sens = +e.target.value; save(); };
 
 /* ---------- Calibración ---------- */

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Abracadabra en la batería</title>
 <meta name="claude:search" content="Aplicación para que una niña aprenda a tocar en batería electrónica un arreglo fácil de la canción pop Abracadabra. Muestra la batería dibujada con el tambor o plato que toca iluminado, una partitura de batería que avanza con manos y pie indicados, y juzga cada golpe como antes, justo o tarde por MIDI USB, teclado, pantalla o micrófono. Permite repetir partes en bucle, bajar la velocidad y ver puntuaciones, como un juego de ritmo o un profesor de batería.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script>window.addEventListener('error',function(e){var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent='Error: '+(e.message||e)+' (línea '+(e.lineno||'?')+')';}});</script>
 <style>
 :root{color-scheme:dark;--bg:#14070b;--bg2:#1e0b13;--card:#2a1220;--line:#4d2638;--ink:#fff4f2;--mut:#d9b8c0;--acc:#ff2d55;--gold:#ffd447;--ok:#3ee07f;--mid:#ffc93d;--late:#ff9b3d;--bad:#ff5a5a;--paper:#fffaf4}
 *{box-sizing:border-box;min-width:0}
@@ -119,6 +119,7 @@ ol{padding-left:20px}
 </style>
 </head>
 <body>
+<div id="errbar" hidden style="background:#ffd447;color:#241000;padding:10px 16px;font-weight:700"></div>
 <header><div class="wrap">
   <div><h1>Abracadabra</h1><small>Lady Gaga · arreglo de batería para empezar</small></div>
   <nav aria-label="Secciones">

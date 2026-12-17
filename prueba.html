@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba MIDI</title></head>
+<body style="font:20px/1.5 system-ui,sans-serif;background:#fff;color:#000;padding:20px">
+<h1 style="color:#c8102e">✅ La página se abre</h1>
+<p id="a">Comprobando MIDI…</p>
+<button id="b" style="font-size:22px;padding:12px 20px">Conectar batería</button>
+<pre id="c" style="background:#eee;padding:10px;min-height:4em">Golpea un pad…</pre>
+<p><a href="./">Ir a la app de batería</a></p>
+<script>
+var a=document.getElementById('a'),c=document.getElementById('c'),n=0,log=[];
+a.textContent='MIDI en este navegador: '+(navigator.requestMIDIAccess?'SÍ':'NO');
+function on(e){var d=[];try{d=Array.prototype.slice.call(e.data)}catch(x){}n++;log.unshift(d.map(function(x){return(+x).toString(16)}).join(' '));log=log.slice(0,8);c.textContent=n+' mensajes:\n'+log.join('\n')}
+document.getElementById('b').onclick=function(){
+ if(!navigator.requestMIDIAccess){a.textContent='Este navegador NO tiene MIDI';return}
+ navigator.requestMIDIAccess().then(function(m){
+  var ins=typeof m.inputs==='function'?m.inputs():m.inputs,names=[];
+  ins.forEach(function(i){i.onmidimessage=on;try{i.addEventListener('midimessage',on)}catch(x){}try{i.open&&i.open()}catch(x){}names.push(i.name)});
+  a.textContent=names.length?'Conectada: '+names.join(', '):'MIDI sí, pero no veo ninguna batería';
+ },function(err){a.textContent='Error al abrir MIDI: '+err})};
+window.onerror=function(m,u,l){a.textContent='Error: '+m+' (línea '+l+')'};
+</script></body></html>

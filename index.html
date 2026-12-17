@@ -1074,7 +1074,7 @@ async function midiOn(auto) {
   }
 }
 $('midibtn').onclick = () => midiOn(false);
-if (st.midiOk) midiOn(true);
+if (st.midiOk || window.__nativeMidi) midiOn(true);
 
 /* ---------- Micrófono ---------- */
 let MIC = null, MIC_NODES = [];
@@ -1215,7 +1215,7 @@ $('cal').oninput = e => { st.cal = +e.target.value; $('calv').textContent = st.c
 
 /* ---------- Descargar la app ---------- */
 let DL = null;
-function showDl() { if (DL && !IOS) $('dlbox').hidden = false; if (IOS) $('iosbox').hidden = false; }
+function showDl() { if (DL && !IOS) $('dlbox').hidden = false; if (IOS && !window.__nativeMidi) $('iosbox').hidden = false; }
 /* iPad/iPhone: el sonido y la canción solo se pueden activar con un toque */
 let unlocked = false, songWanted = false;
 function unlock() {
@@ -1227,9 +1227,10 @@ function unlock() {
 addEventListener('pointerdown', unlock, true);
 addEventListener('keydown', unlock, true);
 window.claude?.use?.('downloads').then(d => { DL = d; if (d && !IOS) $('dlbox').hidden = false; }).catch(() => {});
-if (IOS) $('iosbox').hidden = false;
+if (IOS && !window.__nativeMidi) $('iosbox').hidden = false;
 /* Navegadores con MIDI del iPad (apps antiguas): el selector con fotos/cámara las cierra; pedimos solo audio */
 function midiAppCheck() {
+  if (window.__nativeMidi) { $('iosbox').hidden = true; return; }
   if (!(IOS && navigator.requestMIDIAccess)) return;
   document.querySelectorAll('label.pickbtn').forEach(l => l.hidden = true);
   $('songfile').disabled = true; $('songtest').hidden = true;

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App de iPad con MIDI · Abracadabra</title>
+<style>
+body{font:17px/1.5 -apple-system,system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px;background:#fff8f0;color:#2a1f3d}
+h1{font-size:26px;margin:.2em 0} ol li{margin:.5em 0} .big{font-size:20px;font-weight:700;min-height:56px;padding:0 24px;border-radius:14px;border:0;background:#7c3aed;color:#fff;width:100%}
+textarea{width:100%;height:180px;font:12px ui-monospace,monospace;border-radius:10px;border:2px solid #ddd;padding:8px;box-sizing:border-box}
+.ok{color:#15803d;font-weight:700} .note{background:#fff;border-radius:12px;padding:12px 16px;border:2px solid #f0e0d0}
+</style></head><body>
+<h1>🥁 Abracadabra: app de iPad con MIDI</h1>
+<p>Con esto la batería funciona <b>por el cable</b>, con tu MP3, igual que en Safari. Se hace una sola vez, con <b>Swift Playgrounds</b>, la app gratis de Apple para crear apps en el iPad.</p>
+<ol>
+<li>Instala <b>Swift Playgrounds</b> (de Apple) desde el App Store.</li>
+<li>Pulsa este botón para copiar el código de la app:<br><br>
+<button class="big" id="copy">📋 Copiar el código</button> <span id="st"></span></li>
+<li>Abre Swift Playgrounds y toca <b>«App»</b> (abajo, en «Empezar una app» / «+ App»). Se crea «Mi app».</li>
+<li>Ábrela. En la lista de la izquierda toca <b>ContentView</b>. Mantén el dedo sobre el código → <b>Seleccionar todo</b> → bórralo, y luego mantén el dedo → <b>Pegar</b>.</li>
+<li>Toca <b>▶</b> (arriba) para abrir la app. Si quieres, cámbiale el nombre a «Abracadabra» en los ajustes de la app.</li>
+<li>Conecta la batería con el cable. En «Batería y ajustes» debería salir <span class="ok">«Conectada: …»</span>. Elige tu MP3 con «🎵 Elegir la canción» y a tocar.</li>
+</ol>
+<p class="note">💡 Después, para practicar: abre Swift Playgrounds → «Mi app» → ▶. La app carga siempre la última versión de la web, no hay que volver a copiar nada.<br>
+Si al tocar ▶ sale un error en rojo, haz una captura y mándamela.</p>
+<details><summary>Ver el código</summary><textarea id="code" readonly>// Abracadabra en la batería: app para iPad (Swift Playgrounds)
+// Abre la web de práctica y le pasa los golpes de la batería por MIDI (cable USB).
+import SwiftUI
+import WebKit
+import CoreMIDI
+import AVFoundation
+
+let appURL = URL(string: &quot;https://egeamanel-pixel.github.io/abracadabra-bateria/?app=1&quot;)!
+
+nonisolated(unsafe) var bridgeWeb: WKWebView?
+nonisolated(unsafe) var midiClient = MIDIClientRef()
+nonisolated(unsafe) var midiPort = MIDIPortRef()
+nonisolated(unsafe) var midiConnected: [MIDIEndpointRef] = []
+
+// Se mete en la página antes de que cargue: le da MIDI como si fuera un navegador de ordenador.
+let midiShim = &quot;&quot;&quot;
+(function () {
+  window.__nativeMidi = true;
+  var listeners = [];
+  var input = { id: &#x27;ipad-usb&#x27;, name: &#x27;Batería (USB)&#x27;, manufacturer: &#x27;&#x27;, type: &#x27;input&#x27;, state: &#x27;connected&#x27;, connection: &#x27;open&#x27;,
+    onmidimessage: null,
+    addEventListener: function (t, f) { if (t === &#x27;midimessage&#x27; &amp;&amp; listeners.indexOf(f) &lt; 0) listeners.push(f); },
+    removeEventListener: function (t, f) { listeners = listeners.filter(function (x) { return x !== f; }); },
+    open: function () { return Promise.resolve(input); }, close: function () { return Promise.resolve(input); } };
+  var access = { inputs: new Map(), outputs: new Map(), sysexEnabled: false, onstatechange: null,
+    addEventListener: function () {}, removeEventListener: function () {} };
+  window.__midiIn = function (bytes) {
+    var now = performance.now();
+    var ev = { data: new Uint8Array(bytes), timeStamp: now, receivedTime: now, target: input };
+    if (typeof input.onmidimessage === &#x27;function&#x27;) input.onmidimessage(ev);
+    listeners.forEach(function (f) { f(ev); });
+  };
+  window.__midiNames = function (names) {
+    access.inputs.clear();
+    if (names.length) { input.name = names.join(&#x27;, &#x27;); access.inputs.set(input.id, input); }
+    if (typeof access.onstatechange === &#x27;function&#x27;) access.onstatechange({ port: input });
+  };
+  navigator.requestMIDIAccess = function () { return Promise.resolve(access); };
+})();
+&quot;&quot;&quot;
+
+func sendJS(_ js: String) {
+    Task { @MainActor in bridgeWeb?.evaluateJavaScript(js, completionHandler: nil) }
+}
+
+func connectAllMIDI() {
+    for src in midiConnected { MIDIPortDisconnectSource(midiPort, src) }
+    midiConnected = []
+    var names: [String] = []
+    for i in 0..&lt;MIDIGetNumberOfSources() {
+        let src = MIDIGetSource(i)
+        MIDIPortConnectSource(midiPort, src, nil)
+        midiConnected.append(src)
+        var cf: Unmanaged&lt;CFString&gt;?
+        MIDIObjectGetStringProperty(src, kMIDIPropertyDisplayName, &amp;cf)
+        names.append(cf.map { $0.takeRetainedValue() as String } ?? &quot;MIDI&quot;)
+    }
+    let list = names.map { &quot;&#x27;&quot; + $0.replacingOccurrences(of: &quot;&#x27;&quot;, with: &quot;&quot;) + &quot;&#x27;&quot; }.joined(separator: &quot;,&quot;)
+    sendJS(&quot;window.__midiNames&amp;&amp;window.__midiNames([\(list)])&quot;)
+}
+
+func startMIDI() {
+    MIDIClientCreateWithBlock(&quot;Abracadabra&quot; as CFString, &amp;midiClient) { _ in
+        // Se ha enchufado o desenchufado algo
+        connectAllMIDI()
+    }
+    MIDIInputPortCreateWithBlock(midiClient, &quot;Entrada&quot; as CFString, &amp;midiPort) { list, _ in
+        var bytes: [UInt8] = []
+        for packet in list.unsafeSequence() {
+            let n = Int(packet.pointee.length)
+            withUnsafeBytes(of: packet.pointee.data) { raw in bytes.append(contentsOf: raw.prefix(n)) }
+        }
+        if bytes.isEmpty { return }
+        sendJS(&quot;window.__midiIn&amp;&amp;window.__midiIn([&quot; + bytes.map { String($0) }.joined(separator: &quot;,&quot;) + &quot;])&quot;)
+    }
+    connectAllMIDI()
+}
+
+struct ContentView: View {
+    var body: some View {
+        MIDIWebView().ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
+@MainActor
+final class NavDelegate: NSObject, WKNavigationDelegate {
+    // Cuando la página termina de cargar, le decimos qué batería hay conectada.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { connectAllMIDI() }
+}
+
+struct MIDIWebView: UIViewRepresentable {
+    func makeCoordinator() -&gt; NavDelegate { NavDelegate() }
+
+    func makeUIView(context: Context) -&gt; WKWebView {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.userContentController.addUserScript(
+            WKUserScript(source: midiShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let web = WKWebView(frame: .zero, configuration: cfg)
+        web.navigationDelegate = context.coordinator
+        bridgeWeb = web
+        startMIDI()
+        web.load(URLRequest(url: appURL))
+        return web
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+</textarea></details>
+<script>
+const code=document.getElementById('code').value, st=document.getElementById('st');
+document.getElementById('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(code);st.textContent='✅ Copiado';}
+  catch(e){const t=document.getElementById('code');t.parentElement.open=true;t.focus();t.select();t.setSelectionRange(0,code.length);st.textContent=document.execCommand('copy')?'✅ Copiado':'Selecciónalo a mano y copia';}
+};
+</script>
+</body></html>

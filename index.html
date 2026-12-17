@@ -33,9 +33,48 @@ button[aria-pressed=true]{background:var(--gold);color:#241000;border-color:var(
 .big.stop{background:var(--acc);border-color:var(--acc);color:#fff}
 main{padding:16px 0 40px}
 .view[hidden]{display:none}
-.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"kit ctl" "score score";gap:16px;align-items:start}
-.grid>.kitc{grid-area:kit}.grid>.ctlc{grid-area:ctl}.grid>.scorewrap{grid-area:score;margin:0}
-@media(max-width:780px){.grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"kit" "score" "ctl"}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:780px){.grid{grid-template-columns:minmax(0,1fr)}}
+.lbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}
+.lbar h2{margin:0;font-size:clamp(20px,3vw,26px)}
+.pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:900;font-size:18px;white-space:nowrap}
+#streak.bump{animation:bump .25s}
+@keyframes bump{50%{transform:scale(1.25)}}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto}
+.modes button{font-size:17px;min-height:52px}
+.sp{margin-left:auto}
+details.opts summary{cursor:pointer;font-weight:900;min-height:44px;display:flex;align-items:center}
+.scorewrap.lanes{background:#12060c;border-color:#3a1828}
+#lanelbl{position:absolute;left:0;top:0;width:96px;pointer-events:none}
+#lanelbl div{position:absolute;left:0;width:96px;display:flex;align-items:center;gap:6px;padding-left:8px;font:900 13px Nunito,sans-serif;color:#fff;background:linear-gradient(90deg,#12060cee 70%,#12060c00)}
+#lanelbl i{width:12px;height:12px;border-radius:4px;flex:none}
+svg rect.nb{stroke:#00000088;stroke-width:1.5}
+svg rect.nb.p{stroke:#3ee07f;stroke-width:4}
+svg rect.nb.e{stroke:#5fb4ff;stroke-width:4}
+svg rect.nb.l{stroke:#ff9b3d;stroke-width:4}
+svg rect.nb.m{opacity:.2}
+svg .lsec{font:400 13px Bungee,sans-serif;fill:#ff6b86}
+svg .lnum{font:700 11px Nunito,sans-serif;fill:#ffffff66}
+svg .lci{font:400 30px Bungee,sans-serif;fill:#ffffff30;text-anchor:middle}
+.pop{position:absolute;left:30%;transform:translate(-50%,0);font:400 16px Bungee,sans-serif;pointer-events:none;animation:pop .6s ease-out forwards;white-space:nowrap;text-shadow:0 2px 0 #000}
+.pop.p{color:#3ee07f}.pop.e{color:#5fb4ff}.pop.l{color:#ff9b3d}.pop.m,.pop.w{color:#ff5a5a}
+@keyframes pop{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-26px}}
+.lessons{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.lessons button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;min-height:84px;text-align:left;line-height:1.2;position:relative}
+.lessons .st{color:var(--gold);font-size:22px;letter-spacing:2px}
+.lessons .sub{font-weight:400;font-size:13px;opacity:.85}
+.lessons .rec{position:absolute;top:-9px;right:8px;background:var(--acc);color:#fff;border-radius:999px;font-size:11px;padding:1px 8px}
+.lessons button[aria-pressed=true] .st{color:#5a3a00}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.modal>div{background:var(--bg2);border:3px solid var(--acc);border-radius:22px;padding:22px;max-width:560px;width:100%;max-height:92vh;overflow:auto}
+.bigstars{font-size:58px;letter-spacing:8px;color:var(--gold);text-align:center;line-height:1}
+.bigstars span{display:inline-block;animation:star .4s backwards}
+.bigstars span:nth-child(2){animation-delay:.15s}.bigstars span:nth-child(3){animation-delay:.3s}
+@keyframes star{from{transform:scale(0) rotate(-90deg)}}
+.bigpct{font:400 46px Bungee,sans-serif;text-align:center;margin:6px 0}
+@media(prefers-reduced-motion:reduce){.bigstars span,.pop,#streak.bump{animation:none}}
 .card{background:var(--bg2);border:2px solid var(--line);border-radius:18px;padding:16px}
 #kit{width:100%;height:auto;display:block;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .pad{cursor:pointer}
@@ -64,7 +103,7 @@ input[type=range]{width:100%;accent-color:var(--gold);height:30px}
 #bpmv{font-family:Bungee,sans-serif;font-size:22px}
 .mut{color:var(--mut)}
 .small{font-size:14px}
-.scorewrap{position:relative;overflow:hidden;background:var(--paper);border-radius:18px;height:172px;margin:16px 0;border:3px solid var(--line)}
+.scorewrap{position:relative;overflow:hidden;background:var(--paper);border-radius:18px;height:172px;margin:0 0 16px;border:3px solid var(--line)}
 #strip{position:absolute;left:0;top:8px;will-change:transform}
 .playhead{position:absolute;top:0;bottom:0;left:30%;width:4px;margin-left:-2px;background:var(--acc);box-shadow:0 0 0 3px #ff2d5533}
 #cnt{position:absolute;left:30%;top:50%;transform:translate(-50%,-50%);font:400 70px Bungee,sans-serif;color:var(--acc);pointer-events:none;text-shadow:0 0 0 #fff}
@@ -132,6 +171,13 @@ ol{padding-left:20px}
 <main class="wrap">
 <!-- PRACTICAR -->
 <section id="v-practicar" class="view">
+  <div class="lbar">
+    <h2 id="lname">Intro · Nivel 1</h2>
+    <span class="pill" id="streak" title="Racha de golpes buenos seguidos">🔥 0</span>
+    <span class="pill" id="acc" title="Precisión">— %</span>
+    <div class="seg sp" role="group" aria-label="Vista"><button id="vw-l" aria-pressed="true">Carriles</button><button id="vw-n" aria-pressed="false">Partitura</button></div>
+  </div>
+  <div class="scorewrap" id="sw"><svg id="strip" height="160"></svg><div id="lanelbl"></div><div class="playhead"></div><div id="cnt"></div><div id="pops"></div></div>
   <div class="grid">
     <div class="card kitc">
       <svg id="kit" viewBox="0 0 410 240" role="group" aria-label="Batería: toca un tambor o plato"></svg>
@@ -139,14 +185,20 @@ ol{padding-left:20px}
       <p class="mut small" id="inmsg" style="text-align:center;margin:4px 0 0">Toca los tambores en la pantalla o con el teclado. Conecta la batería en «Batería y ajustes».</p>
     </div>
     <div class="card ctlc">
+      <div class="seg modes" role="group" aria-label="Modo">
+        <button id="m-learn" aria-pressed="false">👣 Aprender</button>
+        <button id="m-practice" aria-pressed="true">🔁 Practicar</button>
+        <button id="m-challenge" aria-pressed="false">🏆 Reto</button>
+      </div>
+      <p class="small mut" id="mdesc" style="margin:6px 0 0"></p>
       <div id="fb" class="i">¿Preparada?</div>
       <div id="fbsub">Pulsa «Tocar». Primero suenan 4 clics para contar: 1, 2, 3, 4…</div>
       <div class="meter" id="meter" aria-hidden="true"></div>
-      <div class="mlab"><span>◀ antes</span><span>justo</span><span>después ▶</span></div>
+      <div class="mlab"><span>◀ pronto</span><span>justo</span><span>tarde ▶</span></div>
       <div class="ctl">
         <div class="row">
           <button id="play" class="big">▶ Tocar</button>
-          <button id="demo">♪ Escuchar cómo suena</button>
+          <button id="demo">♪ Escuchar</button>
         </div>
         <div>
           <div class="tempo">
@@ -160,14 +212,17 @@ ol{padding-left:20px}
           <button id="lv1" aria-pressed="true">Nivel 1 · fácil</button>
           <button id="lv2" aria-pressed="false">Nivel 2 · con corcheas</button>
         </div>
-        <div class="row" style="gap:0 18px">
-          <label class="chk"><input type="checkbox" id="metro"> Metrónomo (clic)</label>
-          <label class="chk"><input type="checkbox" id="guide"> La app toca conmigo</label>
-          <label class="chk"><input type="checkbox" id="loop"> Repetir en bucle</label>
-          <label class="chk"><input type="checkbox" id="auto"> Subir velocidad si sale bien</label>
-          <label class="chk"><input type="checkbox" id="withsong"> Con la canción <span class="mut small" id="songhint"></span></label>
-          <label class="chk"><input type="checkbox" id="manual"> Con Spotify (arranque a mano)</label>
-        </div>
+        <details class="opts">
+          <summary>⚙️ Opciones</summary>
+          <div class="row" style="gap:0 18px">
+            <label class="chk"><input type="checkbox" id="metro"> Metrónomo (clic)</label>
+            <label class="chk"><input type="checkbox" id="guide"> La app toca conmigo</label>
+            <label class="chk"><input type="checkbox" id="loop"> Repetir en bucle (Practicar)</label>
+            <label class="chk"><input type="checkbox" id="auto"> Subir velocidad si sale bien</label>
+            <label class="chk"><input type="checkbox" id="withsong"> Con la canción <span class="mut small" id="songhint"></span></label>
+            <label class="chk"><input type="checkbox" id="manual"> Con Spotify (arranque a mano)</label>
+          </div>
+        </details>
         <div id="armbox" class="card" hidden style="background:var(--card)">
           <p style="margin-top:0"><b>Pon la canción en Spotify.</b> Justo antes de que empiece «<span id="armsec"></span>», da <b>4 toques con la música</b> (1, 2, 3, 4) en cualquier pad, en el botón o con <kbd>Intro</kbd>. La partitura empieza en el siguiente pulso.</p>
           <div class="row"><button id="tapbtn" class="big">Toque 1 de 4</button><button id="nowbtn">Empezar justo ahora</button></div>
@@ -178,13 +233,12 @@ ol{padding-left:20px}
         </div>
       </div>
     </div>
-    <div class="scorewrap" id="sw"><svg id="strip" height="160"></svg><div class="playhead"></div><div id="cnt"></div></div>
   </div>
 
-  <h3 style="margin-top:20px">¿Qué parte practicamos? <span class="mut small" id="rangelbl" style="font-family:Nunito;font-weight:700"></span></h3>
-  <div class="chips" id="chips"></div>
+  <h3 style="margin-top:20px">Lecciones <span class="mut small" id="rangelbl" style="font-family:Nunito;font-weight:700"></span></h3>
+  <div class="lessons" id="chips"></div>
 
-  <div id="res" class="card" hidden aria-live="polite"></div>
+  <div id="res" class="modal" hidden aria-live="polite"><div id="resin"></div></div>
 </section>
 
 <!-- PARTITURA -->
@@ -361,7 +415,7 @@ const ORIG = 126;
 
 /* ---------- Estado guardado ---------- */
 const DEF = {bpm:70, level:1, metro:true, guide:false, loop:true, auto:true, cal:0, sens:0.25,
-  map:Object.fromEntries(ORDER.map(k => [k, INST[k].midi.slice()])), best:{}, range:[0,8], midiOk:false, manual:false, lens:null, soff:null, sfine:0, sbpm:126, svol:0.8, withsong:false};
+  map:Object.fromEntries(ORDER.map(k => [k, INST[k].midi.slice()])), best:{}, range:[0,8], midiOk:false, manual:false, view:'lanes', pmode:'practice', learned:{}, lens:null, soff:null, sfine:0, sbpm:126, svol:0.8, withsong:false};
 let st;
 try { st = {...DEF, ...JSON.parse(localStorage.getItem('abra-bat-v1') || '{}')}; } catch (e) { st = {...DEF}; }
 if (!st.map || typeof st.map !== 'object') st.map = DEF.map;
@@ -509,15 +563,61 @@ function sound(k, t, v = 1) {
 const SW = 40, PAD = 700;
 let preview = [];
 const sw = $('sw'), strip = $('strip');
+const LH = 30, LTOP = 22;
+let LANES = [];
+function drawLanes(bars, evs, sw2, x0) {
+  LANES = ORDER.filter(k => evs.some(e => e.k === k));
+  if (!LANES.length) LANES = ['hh', 'sn', 'kk'];
+  const H = LTOP + LANES.length * LH + 6, W = x0 * 2 + bars.length * 8 * sw2;
+  let s = '';
+  LANES.forEach((k, i) => { s += `<rect x="0" y="${LTOP + i * LH}" width="${W}" height="${LH}" fill="${i % 2 ? '#ffffff0a' : '#ffffff03'}"/>`; });
+  bars.forEach((b, j) => {
+    const bx = x0 + j * 8 * sw2, sec = SEC[BARS[b].sec];
+    for (let q = 0; q < 4; q++) { const x = bx + q * 2 * sw2; s += `<line x1="${x}" x2="${x}" y1="${LTOP}" y2="${H - 6}" stroke="${q ? '#ffffff18' : '#ffffff55'}" stroke-width="${q ? 1 : 2}"/>`; }
+    if (sec.a === b) s += `<text x="${bx + 4}" y="15" class="lsec">${sec.name}</text>`;
+    else s += `<text x="${bx + 4}" y="15" class="lnum">${b + 1}</text>`;
+  });
+  for (let j = 0; j < 4; j++) s += `<text x="${x0 + (-8 + 2 * j + .5) * sw2}" y="${LTOP + LANES.length * LH / 2 + 11}" class="lci">${j + 1}</text>`;
+  for (const e of evs) {
+    const i = LANES.indexOf(e.k), x = x0 + (e.bar - bars[0]) * 8 * sw2 + (e.s + .5) * sw2;
+    s += `<rect id="j${e.i}" class="nb" x="${x - sw2 * .42}" y="${LTOP + i * LH + 4}" width="${sw2 * .84}" height="${LH - 8}" rx="7" fill="${INST[e.k].c}"/>`;
+  }
+  $('lanelbl').innerHTML = LANES.map((k, i) => `<div style="top:${LTOP + i * LH}px;height:${LH}px"><i style="background:${INST[k].c}"></i>${INST[k].s}</div>`).join('');
+  return {s, H, W};
+}
 function renderStrip(evs) {
   const [a, b] = st.range, bars = [];
   for (let i = a; i < b; i++) bars.push(i);
-  let s = '';
-  for (let j = 0; j < 4; j++) s += `<text x="${PAD + (-8 + 2*j + .5) * SW}" y="82" class="ci">${j+1}</text>`;
-  s += drawBars(bars, evs, SW, PAD, true);
-  const w = PAD * 2 + bars.length * 8 * SW;
-  strip.setAttribute('width', w); strip.setAttribute('viewBox', `0 0 ${w} 160`);
+  const lanes = st.view === 'lanes';
+  sw.classList.toggle('lanes', lanes);
+  let s = '', H = 160, w = PAD * 2 + bars.length * 8 * SW;
+  if (lanes) { const r = drawLanes(bars, evs, SW, PAD); s = r.s; H = r.H; }
+  else {
+    $('lanelbl').innerHTML = ''; LANES = [];
+    for (let j = 0; j < 4; j++) s += `<text x="${PAD + (-8 + 2*j + .5) * SW}" y="82" class="ci">${j+1}</text>`;
+    s += drawBars(bars, evs, SW, PAD, true);
+  }
+  sw.style.height = (H + 14) + 'px';
+  strip.setAttribute('width', w); strip.setAttribute('height', H); strip.setAttribute('viewBox', `0 0 ${w} ${H}`);
   strip.innerHTML = s;
+}
+function pop(text, cls, k) {
+  const i = LANES.indexOf(k), el = document.createElement('div');
+  el.className = 'pop ' + cls; el.textContent = text;
+  el.style.top = (i >= 0 ? LTOP + i * LH + 2 : 8) + 'px';
+  $('pops').appendChild(el); setTimeout(() => el.remove(), 650);
+}
+function stats() {
+  if (!R) return;
+  const j = R.evs.filter(e => e.st);
+  $('acc').textContent = j.length ? Math.round(j.reduce((s2, e) => s2 + PTS[e.st], 0) / j.length) + ' %' : '— %';
+}
+function streak(ok) {
+  if (!R) return;
+  R.streak = ok ? (R.streak || 0) + 1 : 0;
+  R.bestStreak = Math.max(R.bestStreak || 0, R.streak);
+  const el = $('streak'); el.textContent = '🔥 ' + R.streak;
+  if (ok && R.streak % 10 === 0) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 function place(t, sd) { strip.style.transform = `translateX(${sw.clientWidth * .3 - (PAD + (t / sd + .5) * SW)}px)`; }
 function showPreview() {
@@ -538,7 +638,8 @@ function start(mode) {
   const [a, b] = st.range, sd = 30 / bpm, bd = 8 * sd;
   const evs = build(a, b, st.level, sd);
   renderStrip(evs);
-  R = {mode, manual, a, b, sd, bd, evs, bpm, t0:ctx.currentTime + .2 + bd, dur:(b - a) * bd, nb:-4, next:0, vi:0, mi:0, extra:0, wrong:0, wrongK:{}};
+  R = {mode, manual, a, b, sd, bd, evs, bpm, t0:ctx.currentTime + .2 + bd, dur:(b - a) * bd, nb:-4, next:0, vi:0, mi:0, extra:0, wrong:0, wrongK:{}, streak:0, bestStreak:0, challenge:mode === 'play' && st.pmode === 'challenge'};
+  $('res').hidden = true; $('streak').textContent = '🔥 0'; $('acc').textContent = '— %';
   if (manual) {
     R.armed = true; R.taps = [];
     $('armsec').textContent = SEC[BARS[a].sec].name + (BARS[a].sec === SEC.findIndex(x => x.a === a) ? '' : ` (compás ${a + 1})`);
@@ -563,9 +664,16 @@ function tap(at) {
 function go() {
   R.armed = false; $('armbox').hidden = true; $('nudge').hidden = !R.manual;
   const {mode, a, bpm} = R;
-  $('play').textContent = mode === 'play' ? '■ Parar' : '▶ Tocar';
-  $('play').classList.toggle('stop', mode === 'play');
-  $('demo').textContent = mode === 'demo' ? '■ Parar' : '♪ Escuchar cómo suena';
+  $('play').textContent = mode !== 'demo' ? '■ Parar' : '▶ Tocar';
+  $('play').classList.toggle('stop', mode !== 'demo');
+  $('demo').textContent = mode === 'demo' ? '■ Parar' : '♪ Escuchar';
+  if (mode === 'wait') {
+    R.wt = -2 * R.sd; R.lf = performance.now() / 1000; R.waiting = false;
+    fb('i', 'Paso a paso', 'La música se para y espera a que toques cada nota');
+    $('meter').innerHTML = '';
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    return;
+  }
   if (mode === 'play') fb('i', R.manual ? '¡Vamos!' : 'Escucha: 1, 2, 3, 4…', `${SEC[BARS[a].sec].name} · ${bpm} pulsos por minuto`);
   else fb('i', 'Escucha y mira', 'Fíjate en qué tambor se ilumina');
   $('meter').innerHTML = '';
@@ -586,7 +694,7 @@ function stop(quiet) {
   if (!MARK) { songWanted = false; song.pause(); }
   R = null; $('cnt').textContent = ''; $('armbox').hidden = true; $('nudge').hidden = true;
   $('play').textContent = '▶ Tocar'; $('play').classList.remove('stop');
-  $('demo').textContent = '♪ Escuchar cómo suena';
+  $('demo').textContent = '♪ Escuchar';
   if (!quiet) showPreview();
 }
 function sched() {
@@ -605,6 +713,7 @@ function sched() {
 const win = () => Math.min(.2, R.sd * .85);
 function frame() {
   if (!R) return;
+  if (R.mode === 'wait') { waitFrame(); return; }
   const t = ctx.currentTime - lat() - R.t0;
   place(t, R.sd);
   if (R.song && !song.paused) {
@@ -617,7 +726,7 @@ function frame() {
     const W = win();
     while (R.mi < R.evs.length && R.evs[R.mi].t + W < t) {
       const e = R.evs[R.mi];
-      if (!e.st) { e.st = 'm'; mark(e); fb('m', '¡Se escapó!', 'Faltó: ' + INST[e.k].n); }
+      if (!e.st) { e.st = 'm'; mark(e); fb('m', '¡Se escapó!', 'Faltó: ' + INST[e.k].n); pop('¡Uy!', 'm', e.k); streak(false); stats(); }
       R.mi++;
     }
   } else {
@@ -638,7 +747,59 @@ function frame() {
   if (t > R.dur + .35) { finish(); return; }
   raf = requestAnimationFrame(frame);
 }
-function mark(e) { const c = $('j' + e.i); if (c) c.setAttribute('class', 'jm ' + e.st); }
+function mark(e) {
+  const c = $('j' + e.i); if (!c) return;
+  c.classList.remove('p', 'g', 'o', 'm', 'e', 'l');
+  c.classList.add(e.st);
+  if (e.st === 'g' || e.st === 'o') c.classList.add(e.d < 0 ? 'e' : 'l');
+}
+/* ---------- Modo Aprender: la música espera a cada nota ---------- */
+function waitFrame() {
+  const now = performance.now() / 1000, dt = Math.min(.05, now - R.lf);
+  R.lf = now;
+  if (!R.waiting) {
+    R.wt += dt;
+    const nx = R.evs.find(e => !e.st);
+    if (!nx) { finishWait(); return; }
+    if (R.wt >= nx.t) {
+      R.wt = nx.t; R.waiting = true;
+      R.col = R.evs.filter(e => !e.st && e.t === nx.t);
+      setNext(R.col.map(e => e.k), []);
+      if (st.guide) R.col.forEach(e => sound(e.k, ctx.currentTime, .4));
+      fb('i', 'Toca: ' + R.col.map(e => INST[e.k].s).join(' + '), R.col.length > 1 ? '¡A la vez!' : '');
+    } else {
+      const nxt = R.evs.filter(e => e.t === nx.t).map(e => e.k);
+      setNext([], nxt);
+    }
+  }
+  place(R.wt, R.sd);
+  raf = requestAnimationFrame(frame);
+}
+function waitHit(k) {
+  if (!R.waiting) return;
+  const col = R.col.filter(e => !e.st);
+  const tgt = k ? col.filter(e => e.k === k) : col;
+  if (!tgt.length) {
+    flash(k, 'wrong'); streak(false); R.wrong++;
+    fb('w', '¡Ese no!', 'Toca: ' + col.map(e => INST[e.k].s).join(' + '));
+    pop('¡Ese no!', 'w', k); return;
+  }
+  tgt.forEach(e => { e.st = 'p'; e.d = 0; mark(e); });
+  pop('¡Bien!', 'p', tgt[0].k);
+  if (!R.col.some(e => !e.st)) { R.waiting = false; streak(true); stats(); }
+}
+function finishWait() {
+  const r = R, key = r.a + '-' + r.b + '-' + st.level;
+  st.learned[key] = true; save(); stop(); chips();
+  showModal(`<div class="bigstars">👣</div><div class="bigpct">¡Aprendida!</div>
+    <p style="text-align:center">Ya sabes qué tocar en «${lessonName(r.a, r.b)}».${r.wrong ? ` Te equivocaste de pad ${r.wrong} veces.` : ' ¡Sin ningún error!'}</p>
+    <p style="text-align:center">Ahora tócala con ritmo en <b>Practicar</b>.</p>
+    <div class="row" style="justify-content:center"><button id="r-prac" class="big">🔁 Practicar con ritmo</button><button id="r-again">↻ Repetir paso a paso</button><button id="r-close">Cerrar</button></div>`);
+  $('r-prac').onclick = () => { setMode('practice'); start('play'); };
+  $('r-again').onclick = () => start('wait');
+}
+function showModal(html) { $('resin').innerHTML = html; $('res').hidden = false; const c = $('r-close'); if (c) c.onclick = () => { $('res').hidden = true; }; }
+function lessonName(a, b) { const s2 = SEC.find(x => x.a === a && x.b === b); return s2 ? s2.name : (a === 0 && b === BARS.length ? 'Canción entera' : `compases ${a + 1}–${b}`); }
 
 /* ---------- Golpes ---------- */
 function hit(k, when, src) {
@@ -648,6 +809,7 @@ function hit(k, when, src) {
   const at = ctx.currentTime - Math.max(0, performance.now() - when) / 1000;
   if (CAL) { calHit(at); return; }
   if (R && R.armed) { tap(at); return; }
+  if (R && R.mode === 'wait') { waitHit(k); return; }
   if (!R || R.mode !== 'play') return;
   const t = at - lat() - R.t0 - st.cal / 1000;
   if (t < -.4) return;
@@ -663,7 +825,7 @@ function hit(k, when, src) {
   if (mine.length) { const e = mine.reduce((a, b) => Math.abs(a.t - t) < Math.abs(b.t - t) ? a : b); judge(e, t - e.t); return; }
   const other = pend.filter(e => Math.abs(e.t - t) <= .15);
   if (other.length) {
-    R.wrong++; R.wrongK[k] = (R.wrongK[k] || 0) + 1; flash(k, 'wrong');
+    R.wrong++; R.wrongK[k] = (R.wrongK[k] || 0) + 1; flash(k, 'wrong'); streak(false); pop('¡Ese no!', 'w', k);
     fb('w', '¡Ese no!', 'Tocaba: ' + [...new Set(other.map(e => INST[e.k].n))].join(' + '));
   } else R.extra++;
 }
@@ -671,12 +833,14 @@ function judge(e, d) {
   const a = Math.abs(d);
   e.d = d; e.st = a <= .045 ? 'p' : a <= .1 ? 'g' : 'o';
   mark(e);
+  streak(e.st !== 'o'); stats();
+  pop(e.st === 'p' ? '¡Justo!' : d < 0 ? 'Pronto' : 'Tarde', e.st === 'p' ? 'p' : d < 0 ? 'e' : 'l', e.k);
   if (e.st === 'p') fb('p', '¡Justo!', INST[e.k].n);
   else if (e.st === 'g') fb('g', d < 0 ? '◀ Un poquito antes' : 'Un poquito después ▶', INST[e.k].n + ' · ' + Math.round(a * 1000) + ' ms');
   else fb('o', d < 0 ? '◀ Demasiado pronto' : 'Tarde ▶', d < 0 ? 'Espera al clic' : 'Prepárate antes');
   const m = $('meter'), i = document.createElement('i');
   i.style.left = (50 + Math.max(-1, Math.min(1, d / .2)) * 47) + '%';
-  i.style.background = e.st === 'p' ? 'var(--ok)' : e.st === 'g' ? 'var(--mid)' : 'var(--late)';
+  i.style.background = e.st === 'p' ? 'var(--ok)' : d < 0 ? '#5fb4ff' : 'var(--late)';
   m.appendChild(i);
   while (m.children.length > 12) m.firstChild.remove();
 }
@@ -696,7 +860,7 @@ function finish() {
   r.evs.forEach(e => { (perBar[e.bar] ??= []).push(PTS[e.st || 'm']); });
   const bars = Object.entries(perBar).map(([b, v]) => [+b, v.reduce((x, y) => x + y, 0) / v.length]).sort((x, y) => x[1] - y[1]);
   const worst = bars[0];
-  const key = r.a + '-' + r.b, old = st.best[key];
+  const key = r.a + '-' + r.b + '-' + st.level, old = st.best[key];
   const better = !old || pct > old.pct || (pct === old.pct && r.bpm > old.bpm);
   if (better) st.best[key] = {pct, bpm:r.bpm, lv:st.level};
   const tips = [];
@@ -711,36 +875,59 @@ function finish() {
   if (!tips.length) tips.push('¡Bien! Repite para llegar a 3 estrellas.');
   const stars = pct >= 90 ? 3 : pct >= 75 ? 2 : pct >= 50 ? 1 : 0;
   let next = '';
-  if (!r.manual && st.loop && st.auto && pct >= 90 && st.bpm < ORIG) { st.bpm = Math.min(ORIG, st.bpm + 5); next = `¡Subimos a ${st.bpm} pulsos por minuto!`; syncUI(); }
+  if (!r.manual && !r.challenge && st.loop && st.auto && pct >= 90 && st.bpm < ORIG) { st.bpm = Math.min(ORIG, st.bpm + 5); next = `¡Subimos a ${st.bpm} pulsos por minuto!`; syncUI(); }
   save(); chips();
-  const res = $('res'); res.hidden = false;
-  const wb = worst && worst[1] < 90 ? worst[0] : null;
-  res.innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">${pct}% · ${r.bpm} pulsos</h3><div class="stars" aria-label="${stars} de 3 estrellas">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div></div>
-    <div class="stats"><div><b class="ok">${cnt.p}</b>justo</div><div><b style="color:var(--mid)">${cnt.g}</b>casi</div><div><b style="color:var(--late)">${cnt.o}</b>pronto / tarde</div><div><b class="bad">${cnt.m}</b>se escapan</div></div>
-    ${better && old ? '<p><b class="ok">¡Nuevo récord en esta parte!</b></p>' : ''}${next ? `<p><b style="color:var(--gold)">${next}</b></p>` : ''}
+  const early = played.filter(e => e.st !== 'p' && e.d < 0).length, late = played.filter(e => e.st !== 'p' && e.d > 0).length;
+  let wb = worst && worst[1] < 90 ? worst[0] : null;
+  if (wb !== null && r.b - r.a <= 2) wb = null;
+  const html = `<div class="bigstars" aria-label="${stars} de 3 estrellas">${[0, 1, 2].map(i => `<span>${i < stars ? '★' : '☆'}</span>`).join('')}</div>
+    <div class="bigpct">${pct}%</div>
+    <p style="text-align:center;margin:0">${lessonName(r.a, r.b)} · Nivel ${st.level} · ${r.bpm} pulsos${r.challenge ? ' · 🏆 Reto' : ''}</p>
+    ${better && old ? '<p style="text-align:center"><b class="ok">¡Nuevo récord!</b></p>' : ''}${next ? `<p style="text-align:center"><b style="color:var(--gold)">${next}</b></p>` : ''}
+    <div class="stats"><div><b style="color:#5fb4ff">${early}</b>pronto</div><div><b class="ok">${cnt.p}</b>justo</div><div><b style="color:var(--late)">${late}</b>tarde</div><div><b class="bad">${cnt.m}</b>fallos</div></div>
+    <p style="text-align:center;margin:4px 0">🔥 Mejor racha: <b>${r.bestStreak || 0}</b></p>
     <ul class="tips">${tips.map(x => `<li>${x}</li>`).join('')}</ul>
-    <div class="row"><button id="r-again">↻ Repetir</button>${wb !== null ? `<button id="r-hard">Practicar los compases ${wb+1}–${Math.min(wb+2, BARS.length)}</button>` : ''}${r.b < BARS.length ? '<button id="r-next">Siguiente parte →</button>' : ''}</div>`;
+    <div class="row" style="justify-content:center"><button id="r-again" class="big">↻ Otra vez</button>${wb !== null ? `<button id="r-hard">Practicar compases ${wb+1}–${Math.min(wb+2, BARS.length)}</button>` : ''}${r.b < BARS.length ? '<button id="r-next">Siguiente lección →</button>' : ''}<button id="r-close">Cerrar</button></div>`;
+  fb(stars >= 2 ? 'p' : stars ? 'g' : 'o', pct + '%', stars === 3 ? '¡Perfecta!' : stars === 2 ? '¡Muy bien!' : stars ? 'Vas mejorando' : 'Otra vez, más despacio');
+  const keepLoop = !r.manual && !r.challenge && st.loop;
+  if (keepLoop) { start('play'); $('fbsub').textContent = `Vuelta anterior: ${pct}% ${'★'.repeat(stars)}${next ? ' · ' + next : ''}`; return; }
+  stop();
+  if (r.manual) $('fbsub').textContent += ' · Vuelve atrás en Spotify y pulsa «Tocar» otra vez';
+  showModal(html);
   $('r-again').onclick = () => start('play');
   if (wb !== null) $('r-hard').onclick = () => { setRange(wb, Math.min(wb + 2, BARS.length)); start('play'); };
-  if ($('r-next')) $('r-next').onclick = () => { const s = SEC.find(x => x.a >= r.b); setRange(s.a, s.b); start('play'); };
-  fb(stars >= 2 ? 'p' : stars ? 'g' : 'o', pct + '%', stars === 3 ? '¡Perfecta!' : stars === 2 ? '¡Muy bien!' : stars ? 'Vas mejorando' : 'Otra vez, más despacio');
-  if (r.manual) { stop(); $('fbsub').textContent += ' · Vuelve atrás en Spotify y pulsa «Tocar» otra vez'; }
-  else if (st.loop) start('play'); else stop();
+  if ($('r-next')) $('r-next').onclick = () => { const s2 = SEC.find(x => x.a >= r.b); setRange(s2.a, s2.b); start(st.pmode === 'learn' ? 'wait' : 'play'); };
 }
 
 /* ---------- Partes de la canción ---------- */
-function setRange(a, b) { st.range = [a, b]; save(); chips(); if (!R) showPreview(); }
+function setRange(a, b) { st.range = [a, b]; save(); chips(); updLname(); if (!R) showPreview(); }
+function updLname() { $('lname').textContent = `${lessonName(st.range[0], st.range[1])} · Nivel ${st.level}`; }
 function chips() {
-  const list = [...SEC.map(s => [s.name, s.a, s.b]), ['Canción entera', 0, BARS.length]];
+  const list = [...SEC.map(s2 => [s2.name, s2.a, s2.b]), ['Canción entera', 0, BARS.length]];
+  const starsOf = (a, b) => { const x = st.best[a + '-' + b + '-' + st.level]; return x ? (x.pct >= 90 ? 3 : x.pct >= 75 ? 2 : x.pct >= 50 ? 1 : 0) : -1; };
+  const rec = list.findIndex(([, a, b]) => starsOf(a, b) < 3);
   $('chips').innerHTML = list.map(([n, a, b], i) => {
-    const best = st.best[a + '-' + b], on = st.range[0] === a && st.range[1] === b;
-    const stars = best ? (best.pct >= 90 ? '★★★' : best.pct >= 75 ? '★★☆' : best.pct >= 50 ? '★☆☆' : '☆☆☆') + ` ${best.pct}% a ${best.bpm}` : `${b - a} compases`;
-    return `<button data-i="${i}" aria-pressed="${on}">${n}<span>${stars}</span></button>`;
+    const x = st.best[a + '-' + b + '-' + st.level], sc = starsOf(a, b), on = st.range[0] === a && st.range[1] === b;
+    const learned = st.learned[a + '-' + b + '-' + st.level];
+    return `<button data-i="${i}" aria-pressed="${on}">${i === rec ? '<span class="rec">siguiente</span>' : ''}<b>${n}</b><span class="st">${sc < 0 ? '☆☆☆' : '★'.repeat(sc) + '☆'.repeat(3 - sc)}</span><span class="sub">${x ? `${x.pct}% a ${x.bpm} pulsos` : `${b - a} compases`}${learned ? ' · 👣' : ''}</span></button>`;
   }).join('');
-  $('chips').querySelectorAll('button').forEach(btn => btn.onclick = () => { const [, a, b] = list[+btn.dataset.i]; stop(true); setRange(a, b); showPreview(); });
-  const [a, b] = st.range, isSec = list.some(([, x, y]) => x === a && y === b);
+  $('chips').querySelectorAll('button').forEach(btn => btn.onclick = () => { const [, a, b] = list[+btn.dataset.i]; stop(true); setRange(a, b); showPreview(); $('sw').scrollIntoView({block:'nearest', behavior:'smooth'}); });
+  const [a, b] = st.range, isSec = list.some(([, x2, y]) => x2 === a && y === b);
   $('rangelbl').textContent = isSec ? '' : `(ahora: compases ${a + 1}–${b})`;
 }
+const MDESC = {learn:'La música se para y espera a que toques cada nota. Sin prisa.', practice:'Con ritmo y en bucle. Si sale bien, sube la velocidad sola.', challenge:'Una sola vez, de principio a fin. ¡Consigue las 3 estrellas!'};
+function setMode(m) {
+  st.pmode = m; save();
+  for (const x of ['learn', 'practice', 'challenge']) $('m-' + x).setAttribute('aria-pressed', x === m);
+  $('mdesc').textContent = MDESC[m];
+  if (R) stop();
+}
+$('m-learn').onclick = () => setMode('learn');
+$('m-practice').onclick = () => setMode('practice');
+$('m-challenge').onclick = () => setMode('challenge');
+function setView(v) { st.view = v; save(); $('vw-l').setAttribute('aria-pressed', v === 'lanes'); $('vw-n').setAttribute('aria-pressed', v !== 'lanes'); if (R) { renderStrip(R.evs); R.evs.forEach(e => e.st && mark(e)); } else showPreview(); }
+$('vw-l').onclick = () => setView('lanes');
+$('vw-n').onclick = () => setView('notes');
 
 /* ---------- Controles ---------- */
 function syncUI() {
@@ -759,7 +946,7 @@ $('bpm').oninput = e => { st.bpm = +e.target.value; $('bpmv').textContent = st.b
 $('bpm').onchange = () => { if (R) start(R.mode); };
 $('slower').onclick = () => setBpm(st.bpm - 5);
 $('faster').onclick = () => setBpm(st.bpm + 5);
-const setLevel = l => { st.level = l; save(); syncUI(); renderScore(); if (R) start(R.mode); else showPreview(); };
+const setLevel = l => { st.level = l; save(); syncUI(); renderScore(); chips(); updLname(); if (R) start(R.mode); else showPreview(); };
 $('lv1').onclick = $('plv1').onclick = () => setLevel(1);
 $('lv2').onclick = $('plv2').onclick = () => setLevel(2);
 for (const id of ['metro', 'guide', 'loop', 'auto', 'withsong']) $(id).onchange = e => { st[id] = e.target.checked; save(); };
@@ -769,7 +956,7 @@ $('nowbtn').onclick = () => { if (!R || !R.armed) return; R.t0 = ctx.currentTime
 function nudge(d) { if (!R || !R.manual) return; R.t0 += d * .03; fb('i', d < 0 ? '◀ Ajustado' : 'Ajustado ▶', '30 ms'); }
 $('nback').onclick = () => nudge(-1);
 $('nfwd').onclick = () => nudge(1);
-$('play').onclick = () => { if (R && R.mode === 'play') stop(); else start('play'); };
+$('play').onclick = () => { if (R && R.mode !== 'demo') stop(); else start(st.pmode === 'learn' ? 'wait' : 'play'); };
 $('demo').onclick = () => { if (R && R.mode === 'demo') stop(); else start('demo'); };
 
 /* ---------- Pantalla táctil y teclado ---------- */
@@ -1071,7 +1258,7 @@ function show(v) {
 for (const x of VIEWS) $('tab-' + x).onclick = () => { if (x !== 'practicar' && R) stop(); history.replaceState(null, '', x === 'practicar' ? location.pathname + location.search : '#' + x); show(x); };
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 
-lenTable(); syncUI(); legend(); mapTable(); chips(); show(location.hash.slice(1));
+lenTable(); syncUI(); legend(); mapTable(); chips(); updLname(); setMode(st.pmode || 'practice'); setView(st.view || 'lanes'); show(location.hash.slice(1));
 }
 </script>
 </body>

@@ -212,6 +212,8 @@ ol{padding-left:20px}
       <div class="row"><button id="midibtn" class="big">Conectar batería (MIDI)</button></div>
       <p id="midist" class="mut">Sin conectar.</p>
       <p>Último golpe recibido: <b id="lastnote">—</b></p>
+      <p class="small mut" style="margin-bottom:2px">Lo que llega de la batería (para comprobar):</p>
+      <pre id="midilog" class="small" style="background:#0f0408;border:2px solid var(--line);border-radius:10px;padding:8px;min-height:3em;margin:0;white-space:pre-wrap">Nada todavía. Golpea un pad.</pre>
       <div id="iosbox" hidden>
         <h3 style="margin-top:12px">En el iPad</h3>
         <p class="small">Safari no puede leer la batería por USB. Para que el iPad oiga los golpes de verdad:</p>
@@ -795,12 +797,34 @@ function mapTable() {
   $('maptb').querySelectorAll('button').forEach(b => b.onclick = () => { LEARN = b.dataset.k; learnMsg(); });
 }
 $('mapreset').onclick = () => { st.map = Object.fromEntries(ORDER.map(k => [k, INST[k].midi.slice()])); save(); rebuildMap(); mapTable(); };
-function onMidi(ev) {
-  const [s, n, v] = ev.data;
-  if ((s & 0xf0) !== 0x90 || !v) return;
-  const now = performance.now();
+/* Lee cualquier formato: un mensaje, varios juntos, o con «running status» */
+let lastEv = null, lastSig = '', lastSigT = 0, midiCount = 0;
+const midiLog = [];
+function onMidiRaw(ev) {
+  if (!ev || ev === lastEv) return;
+  lastEv = ev;
+  let d = ev.data ?? ev.detail?.data ?? ev;
+  try { d = Array.from(d); } catch (e) { return; }
+  if (!d.length) return;
+  const now = performance.now(), sig = d.join(',');
+  if (sig === lastSig && now - lastSigT < 3) return; // mismo mensaje por dos vías
+  lastSig = sig; lastSigT = now;
+  midiCount++;
+  midiLog.unshift(d.map(x => (+x).toString(16).padStart(2, '0')).join(' '));
+  if (midiLog.length > 6) midiLog.length = 6;
+  $('midilog').textContent = `${midiCount} mensajes · últimos:\n` + midiLog.join('\n');
   let ts = ev.timeStamp;
   if (!ts || ts > now + 5 || ts < now - 1000) ts = now;
+  let status = 0, i = 0;
+  while (i < d.length) {
+    if (d[i] >= 0x80) { status = d[i++]; if (status >= 0xf0) { if (status === 0xf0) { while (i < d.length && d[i] !== 0xf7) i++; i++; } status = 0; continue; } }
+    const type = status & 0xf0, len = (type === 0xc0 || type === 0xd0) ? 1 : 2;
+    if (!status || i + len > d.length) break;
+    if (type === 0x90 && d[i + 1] > 0) onNote(d[i], ts);
+    i += len;
+  }
+}
+function onNote(n, ts) {
   const k = noteMap[n];
   $('lastnote').textContent = `nota ${n} → ${k ? INST[k].n : 'sin asignar (usa «Aprender»)'}`;
   if (LEARN && LEARN !== true) {
@@ -818,7 +842,13 @@ async function midiOn(auto) {
     const m = await navigator.requestMIDIAccess();
     const bind = () => {
       const names = [];
-      m.inputs.forEach(i => { i.onmidimessage = onMidi; names.push(i.name); });
+      const ins = typeof m.inputs === 'function' ? m.inputs() : m.inputs;
+      ins.forEach(i => {
+        i.onmidimessage = onMidiRaw;
+        try { i.addEventListener?.('midimessage', onMidiRaw); } catch (e) {}
+        try { i.open?.(); } catch (e) {}
+        names.push(i.name || 'MIDI');
+      });
       msg.className = names.length ? 'ok' : 'mut';
       msg.textContent = names.length ? 'Conectada: ' + names.join(', ') : 'MIDI activado, pero no veo la batería. ¿Está encendida y con el cable USB puesto?';
       $('inmsg').textContent = names.length ? '🥁 Batería conectada: ' + names.join(', ') : 'Toca los tambores en la pantalla o con el teclado.';

@@ -329,7 +329,12 @@ ol{padding-left:20px}
         <label for="songurl"><b>…o pega un enlace a tu MP3</b> (Google Drive o Dropbox, compartido como «cualquiera con el enlace»):</label>
         <div class="row" style="gap:6px;margin-top:4px"><input id="songurl" type="url" placeholder="https://drive.google.com/file/d/…" style="flex:1;min-height:44px;font:16px Nunito,sans-serif;border-radius:10px;border:2px solid var(--line);padding:0 10px;background:var(--card);color:var(--ink)"><button id="songurlbtn" type="button" style="min-height:44px">Cargar</button></div>
       </div>
+      <div id="songpastebox" class="small" style="margin:8px 0" hidden>
+        <label for="songpaste"><b>📋 Pega aquí la canción copiada en Safari</b> (mantén el dedo y elige «Pegar»):</label>
+        <textarea id="songpaste" rows="2" style="width:100%;font:16px Nunito,sans-serif;border-radius:10px;border:2px solid var(--line);padding:8px;margin-top:4px;background:var(--card);color:var(--ink)" placeholder="Mantén el dedo aquí → Pegar"></textarea>
+      </div>
       <p id="songst" class="mut small">Ninguna canción elegida.</p>
+      <button id="songcopy" type="button" style="min-height:44px" hidden>📋 Copiar canción para la app de MIDI</button>
       <button id="songtest" type="button" style="min-height:44px">🔊 Probar la canción</button>
       <label for="songvol" class="small">Volumen de la canción</label>
       <input type="range" id="songvol" min="0" max="1" step="0.05">
@@ -1229,7 +1234,8 @@ function midiAppCheck() {
   document.querySelectorAll('label.pickbtn').forEach(l => l.hidden = true);
   $('songfile').disabled = true; $('songtest').hidden = true;
   const w = $('midiappwarn'); w.hidden = false;
-  w.innerHTML = '🎧 En esta app de MIDI no se puede elegir archivo (la app se cierra). Pega abajo el <b>enlace a tu MP3</b> y funciona igual que en Safari. Otra opción: «Con Spotify o Música» en Practicar.';
+  $('songpastebox').hidden = false;
+  w.innerHTML = '🎧 En esta app de MIDI no se puede elegir archivo (la app se cierra). Haz esto: en <b>Safari</b>, con la canción ya elegida, toca «📋 Copiar canción para la app de MIDI». Luego vuelve aquí y <b>pégala en el recuadro</b> de abajo.';
 }
 midiAppCheck(); addEventListener('load', midiAppCheck);
 $('dlbtn').onclick = async () => {
@@ -1280,25 +1286,59 @@ const idb = (mode, fn) => new Promise((res, rej) => {
 const KNOWN = [
   {dur:223.58, sbpm:126, soff:7.838, lens:[4,16,8,17,16,8,16,9,17], what:'Abracadabra (Official Audio)'}
 ];
+let loadTok = 0;
 function useSong(blob, name, fresh, url) {
   if (song.src && song.src.startsWith('blob:')) URL.revokeObjectURL(song.src);
   songBuf = null;
-  if (url) { song.src = url; songBlob = null; fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { songBlob = b; return decodeSong(b); }).catch(() => {}); }
-  else { song.src = URL.createObjectURL(blob); songBlob = blob; decodeSong(blob); }
-  song.onloadedmetadata = () => {
-    $('songst').textContent = `✅ ${name} · ${fmt(song.duration)}`; $('songst').className = 'ok small';
-    const k = KNOWN.find(k => Math.abs(k.dur - song.duration) < 0.6);
+  const tok = ++loadTok; let done = false, htmlBad = false, bufBad = false;
+  const loaded = dur => {
+    if (tok !== loadTok || done || !isFinite(dur) || !dur) return; done = true;
+    $('songst').textContent = `✅ ${name} · ${fmt(dur)}`; $('songst').className = 'ok small';
+    const k = KNOWN.find(k => Math.abs(k.dur - dur) < 0.6);
     if (k && (fresh || st.soff == null)) {
-      st.sbpm = k.sbpm; st.soff = k.soff; st.sfine = 0; st.lens = k.lens.slice(); st.withsong = true;
+      st.sbpm = k.sbpm; st.soff = k.soff; st.sfine = 0; st.lens = k.lens.slice(); st.withsong = true; st.manual = false; save();
       relayout(); syncUI();
       $('songst').textContent += ' · ✨ ya sincronizada (no hace falta marcar partes)';
       if (fresh) fb('i', '✨ Canción lista y sincronizada', 'Ve a «Practicar» y toca con la canción');
     } else if (fresh) fb('i', '🎵 Canción cargada', st.soff == null ? 'Ahora, en «Batería y ajustes», pulsa «Marcar partes» para ponerla en sincronía' : name);
+    copyPrep();
   };
-  song.onerror = () => { $('songst').textContent = `❌ «${name}» no se puede reproducir. Prueba con un MP3 o M4A sin protección.`; $('songst').className = 'bad small'; };
+  const bad = () => { if (tok !== loadTok || done || !htmlBad || !bufBad) return; $('songst').textContent = `❌ «${name}» no se puede reproducir aquí.` + (url ? ' Prueba la opción de copiar y pegar desde Safari.' : ' Prueba con un MP3 o M4A sin protección.'); $('songst').className = 'bad small'; };
+  const dec = b => decodeSong(b).then(x => { if (x) loaded(x.duration); else { bufBad = true; bad(); } });
+  if (url) { song.src = url; songBlob = null; fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { songBlob = b; return dec(b); }).catch(() => { bufBad = true; bad(); }); }
+  else { song.src = URL.createObjectURL(blob); songBlob = blob; dec(blob); }
+  song.onloadedmetadata = () => loaded(song.duration);
+  song.onerror = () => { htmlBad = true; bad(); };
   $('songst').textContent = '⏳ Cargando ' + name + '…'; $('songst').className = 'mut small';
   try { song.load(); } catch (e) {}
   syncUI();
+}
+/* Pasar la canción de Safari a la app de MIDI con copiar y pegar */
+let songText = null;
+function copyPrep() {
+  songText = null; $('songcopy').hidden = !songBlob || (IOS && !!navigator.requestMIDIAccess);
+  if (!songBlob) return;
+  const r = new FileReader(); r.onload = () => { songText = 'ABRASONG:' + r.result; }; r.readAsDataURL(songBlob);
+}
+function copyText(t) {
+  let ok = false;
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.appendChild(ta); ta.focus(); ta.select(); try { ta.setSelectionRange(0, t.length); } catch (e) {}
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove(); return ok;
+}
+function pastedSong(t) {
+  if (!t || !t.startsWith('ABRASONG:')) return false;
+  try {
+    const d = t.slice(9), comma = d.indexOf(','), mime = (d.slice(5, comma).split(';')[0]) || 'audio/mpeg';
+    const bin = atob(d.slice(comma + 1)), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const blob = new Blob([u], {type:mime});
+    st.songUrl = null; st.withsong = true; save();
+    useSong(blob, 'canción pegada', true);
+    idb('readwrite', s2 => s2.put({blob, name:'canción pegada'}, 'song')).catch(() => {});
+    return true;
+  } catch (e) { fb('w', 'No se ha podido leer lo pegado', 'Vuelve a copiarla en Safari'); return true; }
 }
 const fmt = x => isFinite(x) ? `${Math.floor(x / 60)}:${(x % 60).toFixed(1).padStart(4, '0')}` : '—';
 $('songfile').onchange = async e => {
@@ -1325,6 +1365,15 @@ $('songurlbtn').onclick = () => {
   useSong(null, 'canción del enlace', true, st.songUrl);
   song.play().then(() => song.pause()).catch(() => {});
 };
+$('songcopy').onclick = async () => {
+  if (!songText) { fb('w', 'Un momento…', 'La canción aún se está preparando, vuelve a tocar en unos segundos'); return; }
+  let ok = false;
+  try { await navigator.clipboard.writeText(songText); ok = true; } catch (e) { ok = copyText(songText); }
+  if (ok) fb('i', '📋 Canción copiada', 'Ahora abre la app de MIDI, ve a «Batería y ajustes» y pégala en el recuadro');
+  else fb('w', 'No se ha podido copiar', 'Prueba otra vez');
+};
+$('songpaste').addEventListener('paste', e => { const t = e.clipboardData && e.clipboardData.getData('text/plain'); if (t && pastedSong(t)) { e.preventDefault(); $('songpaste').value = ''; } });
+$('songpaste').addEventListener('input', () => { const t = $('songpaste').value; if (t.startsWith('ABRASONG:')) { pastedSong(t); $('songpaste').value = ''; } });
 $('songtest').onclick = () => {
   if (bsrc) { bufStop(); $('songtest').textContent = '🔊 Probar la canción'; return; }
   if (!song.src) { fb('w', 'Primero elige la canción', ''); return; }

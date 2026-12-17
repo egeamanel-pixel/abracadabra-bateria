@@ -1303,7 +1303,7 @@ function useSong(blob, name, fresh, url) {
     } else if (fresh) fb('i', '🎵 Canción cargada', st.soff == null ? 'Ahora, en «Batería y ajustes», pulsa «Marcar partes» para ponerla en sincronía' : name);
     copyPrep();
   };
-  const bad = () => { if (tok !== loadTok || done || !htmlBad || !bufBad) return; $('songst').textContent = `❌ «${name}» no se puede reproducir aquí.` + (url ? ' Prueba la opción de copiar y pegar desde Safari.' : ' Prueba con un MP3 o M4A sin protección.'); $('songst').className = 'bad small'; };
+  const bad = () => { if (tok !== loadTok || done || !htmlBad || !bufBad) return; $('songst').textContent = `❌ «${name}» no se puede reproducir aquí.` + (url ? ' Revisa que el enlace sea público, o usa «Con Spotify o Música».' : ' Prueba con un MP3 o M4A sin protección.'); $('songst').className = 'bad small'; };
   const dec = b => decodeSong(b).then(x => { if (x) loaded(x.duration); else { bufBad = true; bad(); } });
   if (url) { song.src = url; songBlob = null; fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { songBlob = b; return dec(b); }).catch(() => { bufBad = true; bad(); }); }
   else { song.src = URL.createObjectURL(blob); songBlob = blob; dec(blob); }

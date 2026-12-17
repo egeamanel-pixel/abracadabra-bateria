@@ -223,11 +223,11 @@ ol{padding-left:20px}
             <label class="chk"><input type="checkbox" id="auto"> Subir velocidad si sale bien</label>
             <label class="chk"><input type="checkbox" id="withsong"> Con la canción <span class="mut small" id="songhint"></span></label>
           <label for="songfile" class="pickbtn" style="font-size:16px;min-height:44px">🎵 Elegir canción</label>
-            <label class="chk"><input type="checkbox" id="manual"> Con Spotify (arranque a mano)</label>
+            <label class="chk"><input type="checkbox" id="manual"> Con Spotify o Música (arranque a mano)</label>
           </div>
         </details>
         <div id="armbox" class="card" hidden style="background:var(--card)">
-          <p style="margin-top:0"><b>Pon la canción en Spotify.</b> Justo antes de que empiece «<span id="armsec"></span>», da <b>4 toques con la música</b> (1, 2, 3, 4) en cualquier pad, en el botón o con <kbd>Intro</kbd>. La partitura empieza en el siguiente pulso.</p>
+          <p style="margin-top:0"><b>Pon la canción en Spotify o en la app Música</b> (desde el principio) y vuelve aquí. Justo antes de que empiece «<span id="armsec"></span>», da <b>4 toques con la música</b> (1, 2, 3, 4) en cualquier pad, en el botón o con <kbd>Intro</kbd>. La partitura empieza en el siguiente pulso.</p>
           <div class="row"><button id="tapbtn" class="big">Toque 1 de 4</button><button id="nowbtn">Empezar justo ahora</button></div>
         </div>
         <div id="nudge" hidden>
@@ -324,6 +324,7 @@ ol{padding-left:20px}
       <input type="file" id="songfile" aria-label="Elegir archivo de la canción" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
       <label for="songfile" class="pickbtn">🎵 Elegir la canción (MP3)</label>
       <p class="small mut" style="margin-top:6px">En el iPad se abre la app <b>Archivos</b>: busca el MP3 en «Descargas», «En mi iPad» o iCloud Drive. Las canciones de Apple Music o Spotify no sirven porque están protegidas.</p>
+      <p id="midiappwarn" class="small bad" hidden>⚠️ En esta app de MIDI, elegir archivo puede cerrarla. Si se cierra: no elijas archivo; en «Practicar» marca <b>«Con Spotify o Música»</b>, pon la canción en Spotify o Música y da 4 golpes en la batería al ritmo, justo antes de que entre la batería de la canción.</p>
       <p id="songst" class="mut small">Ninguna canción elegida.</p>
       <button id="songtest" type="button" style="min-height:44px">🔊 Probar la canción</button>
       <label for="songvol" class="small">Volumen de la canción</label>
@@ -425,6 +426,7 @@ const DEF = {micFloor:0, bpm:70, level:1, metro:true, guide:false, loop:true, au
 let st;
 try { st = {...DEF, ...JSON.parse(localStorage.getItem('abra-bat-v1') || '{}')}; } catch (e) { st = {...DEF}; }
 if (!st.map || typeof st.map !== 'object') st.map = DEF.map;
+if (!st.lens) st.lens = [4,16,8,17,16,8,16,9,17]; // compases de la grabación oficial (3:43)
 makeBars(st.lens);
 if (!(st.range[1] <= BARS.length)) st.range = [SEC[0].a, SEC[0].b];
 const save = () => { try { localStorage.setItem('abra-bat-v1', JSON.stringify(st)); } catch (e) {} };
@@ -651,7 +653,7 @@ function start(mode) {
     $('armsec').textContent = SEC[BARS[a].sec].name + (BARS[a].sec === SEC.findIndex(x => x.a === a) ? '' : ` (compás ${a + 1})`);
     $('armbox').hidden = false; $('tapbtn').textContent = 'Toque 1 de 4';
     $('play').textContent = '■ Cancelar'; $('play').classList.add('stop');
-    fb('i', 'Esperando a Spotify', 'Da 4 toques con la música justo antes de la parte');
+    fb('i', 'Esperando a la música', 'Da 4 toques con la música justo antes de la parte');
     place(-bd, sd); setNext([], evs.filter(e => e.t === 0).map(e => e.k));
     return;
   }
@@ -1217,6 +1219,9 @@ addEventListener('pointerdown', unlock, true);
 addEventListener('keydown', unlock, true);
 window.claude?.use?.('downloads').then(d => { DL = d; if (d && !IOS) $('dlbox').hidden = false; }).catch(() => {});
 if (IOS) $('iosbox').hidden = false;
+/* Navegadores con MIDI del iPad (apps antiguas): el selector con fotos/cámara las cierra; pedimos solo audio */
+function midiAppCheck() { if (IOS && navigator.requestMIDIAccess) { $('songfile').accept = 'audio/*,.mp3,.m4a,.wav,.aac'; $('midiappwarn').hidden = false; } }
+midiAppCheck(); addEventListener('load', midiAppCheck);
 $('dlbtn').onclick = async () => {
   try {
     const html = await (await fetch('abracadabra-bateria.html')).text();

@@ -325,6 +325,10 @@ ol{padding-left:20px}
       <label for="songfile" class="pickbtn">🎵 Elegir la canción (MP3)</label>
       <p class="small mut" style="margin-top:6px">En el iPad se abre la app <b>Archivos</b>: busca el MP3 en «Descargas», «En mi iPad» o iCloud Drive. Las canciones de Apple Music o Spotify no sirven porque están protegidas.</p>
       <p id="midiappwarn" class="small bad" hidden>⚠️ En esta app de MIDI, elegir archivo puede cerrarla. Si se cierra: no elijas archivo; en «Practicar» marca <b>«Con Spotify o Música»</b>, pon la canción en Spotify o Música y da 4 golpes en la batería al ritmo, justo antes de que entre la batería de la canción.</p>
+      <div id="songkeybox" class="small" style="margin:8px 0">
+        <label for="songkey"><b>🔑 …o escribe el código secreto de la canción</b> (la canción ya está dentro de la app, cifrada):</label>
+        <div class="row" style="gap:6px;margin-top:4px"><input id="songkey" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="palabra-palabra-número" style="flex:1;min-height:44px;font:16px Nunito,sans-serif;border-radius:10px;border:2px solid var(--line);padding:0 10px;background:var(--card);color:var(--ink)"><button id="songkeybtn" type="button" style="min-height:44px">Cargar</button></div>
+      </div>
       <div id="songurlbox" class="small" style="margin:8px 0">
         <label for="songurl"><b>…o pega un enlace a tu MP3</b> (Dropbox u OneDrive: Compartir → Copiar enlace):</label>
         <div class="row" style="gap:6px;margin-top:4px"><input id="songurl" type="url" placeholder="https://drive.google.com/file/d/…" style="flex:1;min-height:44px;font:16px Nunito,sans-serif;border-radius:10px;border:2px solid var(--line);padding:0 10px;background:var(--card);color:var(--ink)"><button id="songurlbtn" type="button" style="min-height:44px">Cargar</button></div>
@@ -1235,7 +1239,7 @@ function midiAppCheck() {
   document.querySelectorAll('label.pickbtn').forEach(l => l.hidden = true);
   $('songfile').disabled = true; $('songtest').hidden = true;
   const w = $('midiappwarn'); w.hidden = false;
-  w.innerHTML = '🎧 En esta app de MIDI no se puede elegir archivo ni pegar la canción (la app se cierra). Opciones: pega abajo un <b>enlace de Dropbox</b> a tu MP3, o en «Practicar» marca <b>«Con Spotify o Música»</b> y arranca con 4 golpes.';
+  w.innerHTML = '🎧 En esta app de MIDI no se puede elegir archivo (la app se cierra). Escribe abajo el <b>🔑 código secreto de la canción</b> y toca «Cargar».';
 }
 midiAppCheck(); addEventListener('load', midiAppCheck);
 $('dlbtn').onclick = async () => {
@@ -1350,7 +1354,27 @@ $('songfile').onchange = async e => {
   e.target.value = '';
   try { await idb('readwrite', s2 => s2.put({blob, name:f.name}, 'song')); } catch (err) { $('songst').textContent += ' (no se ha podido guardar: habrá que elegirla otra vez)'; }
 };
-idb('readonly', s => s.get('song')).then(v => { if (v && v.blob) useSong(v.blob, v.name || 'canción'); else if (st.songUrl) useSong(null, 'canción del enlace', false, st.songUrl); }).catch(() => { if (st.songUrl) useSong(null, 'canción del enlace', false, st.songUrl); });
+/* Canción cifrada dentro de la app: solo se abre con el código secreto */
+async function loadEnc(code, fresh) {
+  $('songst').textContent = '⏳ Abriendo la canción…'; $('songst').className = 'mut small';
+  try {
+    if (!(window.crypto && crypto.subtle)) throw new Error('nocrypto');
+    const r = await fetch('cancion.bin'); if (!r.ok) throw new Error('nofile');
+    const all = new Uint8Array(await r.arrayBuffer()), salt = all.slice(0, 16), iv = all.slice(16, 28);
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:200000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+    let plain;
+    try { plain = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, all.slice(28)); }
+    catch (e) { st.songKey = null; save(); $('songst').textContent = '❌ Ese código no es correcto. Revísalo (minúsculas y guiones).'; $('songst').className = 'bad small'; return; }
+    const blob = new Blob([plain], {type:'audio/mpeg'});
+    st.songKey = code.trim().toLowerCase(); st.songUrl = null; st.withsong = true; save();
+    useSong(blob, 'Abracadabra', fresh);
+    idb('readwrite', s2 => s2.put({blob, name:'Abracadabra'}, 'song')).catch(() => {});
+  } catch (e) { $('songst').textContent = '❌ No se ha podido abrir la canción (' + e.message + '). Comprueba internet y vuelve a probar.'; $('songst').className = 'bad small'; }
+}
+$('songkeybtn').onclick = () => { const c = $('songkey').value; if (c.trim()) loadEnc(c, true); };
+{ const m = location.hash.match(/[#&]c=([^&]+)/); if (m) { st.songKey = decodeURIComponent(m[1]).toLowerCase(); save(); history.replaceState(null, '', location.pathname + location.search); } }
+idb('readonly', s => s.get('song')).then(v => { if (v && v.blob) useSong(v.blob, v.name || 'canción'); else if (st.songKey) loadEnc(st.songKey, true); else if (st.songUrl) useSong(null, 'canción del enlace', false, st.songUrl); }).catch(() => { if (st.songKey) loadEnc(st.songKey, true); else if (st.songUrl) useSong(null, 'canción del enlace', false, st.songUrl); });
 /* Canción desde un enlace (para las apps de MIDI del iPad, que se cierran al elegir archivo) */
 function directUrl(u) {
   u = u.trim();

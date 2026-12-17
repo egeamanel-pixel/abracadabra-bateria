@@ -325,6 +325,7 @@ ol{padding-left:20px}
       <label for="songfile" class="pickbtn">🎵 Elegir la canción (MP3)</label>
       <p class="small mut" style="margin-top:6px">En el iPad se abre la app <b>Archivos</b>: busca el MP3 en «Descargas», «En mi iPad» o iCloud Drive. Las canciones de Apple Music o Spotify no sirven porque están protegidas.</p>
       <p id="songst" class="mut small">Ninguna canción elegida.</p>
+      <button id="songtest" type="button" style="min-height:44px">🔊 Probar la canción</button>
       <label for="songvol" class="small">Volumen de la canción</label>
       <input type="range" id="songvol" min="0" max="1" step="0.05">
       <h3 style="margin-top:12px">Ponerla en sincronía</h3>
@@ -674,7 +675,7 @@ function go() {
   $('demo').textContent = mode === 'demo' ? '■ Parar' : '♪ Escuchar';
   if (mode === 'wait') {
     R.wt = -2 * R.sd; R.lf = performance.now() / 1000; R.waiting = false;
-    fb('i', 'Paso a paso', 'La música se para y espera a que toques cada nota');
+    fb('i', 'Paso a paso', songOn() ? 'En «Aprender» la canción no suena: espera a cada nota. Para tocar con la canción usa «Practicar» o «Reto».' : 'La música se para y espera a que toques cada nota');
     $('meter').innerHTML = '';
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
     return;
@@ -685,10 +686,14 @@ function go() {
   if (songOn() && !R.manual) {
     const rate = st.bpm / st.sbpm;
     R.song = {rate, pos:songPos(a)};
+    if (songBuf && (Math.abs(rate - 1) < .001 || IOS)) { R.song.buf = bufPlay(R.song.pos, R.t0, rate); }
+  }
+  if (songOn() && !R.manual && !R.song.buf) {
+    const rate = R.song.rate;
     song.playbackRate = rate; song.preservesPitch = true; song.webkitPreservesPitch = true; song.volume = st.svol;
     const startAt = R.song.pos - rate * (R.t0 - ctx.currentTime + lat());
-    if (startAt >= 0) { song.currentTime = startAt; songWanted = true; song.play().catch(() => {}); }
-    else { song.pause(); song.currentTime = 0; R.songTimer = setTimeout(() => { if (R && R.song) { songWanted = true; song.play().catch(() => {}); } }, -startAt / rate * 1000); }
+    if (startAt >= 0) { song.currentTime = startAt; songWanted = true; song.play().catch(() => { if (R && R.song && bufPlay(R.song.pos, R.t0, R.song.rate)) R.song.buf = true; }); }
+    else { song.pause(); song.currentTime = 0; R.songTimer = setTimeout(() => { if (R && R.song) { songWanted = true; song.play().catch(() => { if (R && R.song && bufPlay(R.song.pos, R.t0, R.song.rate)) R.song.buf = true; }); } }, -startAt / rate * 1000); }
   }
   clearInterval(timer); timer = setInterval(sched, 25); sched();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
@@ -697,6 +702,7 @@ function stop(quiet) {
   clearInterval(timer); cancelAnimationFrame(raf);
   if (R) clearTimeout(R.songTimer);
   if (!MARK) { songWanted = false; song.pause(); }
+  bufStop();
   R = null; $('cnt').textContent = ''; $('armbox').hidden = true; $('nudge').hidden = true;
   $('play').textContent = '▶ Tocar'; $('play').classList.remove('stop');
   $('demo').textContent = '♪ Escuchar';
@@ -721,7 +727,7 @@ function frame() {
   if (R.mode === 'wait') { waitFrame(); return; }
   const t = ctx.currentTime - lat() - R.t0;
   place(t, R.sd);
-  if (R.song && !song.paused) {
+  if (R.song && !R.song.buf && !song.paused) {
     const d = song.currentTime - (R.song.pos + t * R.song.rate);
     if (Math.abs(d) > .12) song.currentTime = R.song.pos + t * R.song.rate;
     else song.playbackRate = Math.abs(d) > .025 ? R.song.rate * (1 - Math.max(-.02, Math.min(.02, d * .5))) : R.song.rate;
@@ -1225,6 +1231,28 @@ $('wipe').onclick = () => { st.best = {}; save(); chips(); $('wipemsg').textCont
 const barOrig = () => 240 / st.sbpm;
 const songPos = a => (st.soff || 0) + st.sfine / 1000 + a * barOrig();
 const songOn = () => st.withsong && !!song.src && st.soff != null;
+/* La canción suena por el mismo motor que la batería (en iPad el reproductor normal se queda mudo) */
+let songBuf = null, bsrc = null, bgain = null, songBlob = null;
+async function decodeSong(blob) {
+  songBuf = null;
+  try {
+    const ab = await blob.arrayBuffer();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const oc = new C(2, 44100, 44100);
+    songBuf = await new Promise((res, rej) => { const q = oc.decodeAudioData(ab, res, rej); if (q && q.then) q.then(res, rej); });
+  } catch (e) { songBuf = null; }
+  return songBuf;
+}
+function bufStop() { if (bsrc) { try { bsrc.stop(); } catch (e) {} try { bsrc.disconnect(); } catch (e) {} bsrc = null; } }
+function bufPlay(pos, t0, rate) {
+  bufStop(); if (!songBuf) return false;
+  audio();
+  bgain = ctx.createGain(); bgain.gain.value = st.svol; bgain.connect(ctx.destination);
+  bsrc = ctx.createBufferSource(); bsrc.buffer = songBuf; bsrc.playbackRate.value = rate; bsrc.connect(bgain);
+  const at = Math.max(ctx.currentTime + .03, t0 - pos / rate);
+  bsrc.start(at, Math.max(0, pos + (at - t0) * rate));
+  return true;
+}
 const idb = (mode, fn) => new Promise((res, rej) => {
   try {
     const r = indexedDB.open('abra-bat', 1);
@@ -1240,6 +1268,7 @@ const KNOWN = [
 function useSong(blob, name, fresh) {
   if (song.src) URL.revokeObjectURL(song.src);
   song.src = URL.createObjectURL(blob);
+  songBlob = blob; decodeSong(blob);
   song.onloadedmetadata = () => {
     $('songst').textContent = `✅ ${name} · ${fmt(song.duration)}`; $('songst').className = 'ok small';
     const k = KNOWN.find(k => Math.abs(k.dur - song.duration) < 0.6);
@@ -1266,7 +1295,15 @@ $('songfile').onchange = async e => {
   try { await idb('readwrite', s2 => s2.put({blob, name:f.name}, 'song')); } catch (err) { $('songst').textContent += ' (no se ha podido guardar: habrá que elegirla otra vez)'; }
 };
 idb('readonly', s => s.get('song')).then(v => { if (v && v.blob) useSong(v.blob, v.name || 'canción'); }).catch(() => {});
-$('songvol').oninput = e => { st.svol = +e.target.value; song.volume = st.svol; save(); };
+$('songtest').onclick = () => {
+  if (bsrc) { bufStop(); $('songtest').textContent = '🔊 Probar la canción'; return; }
+  if (!song.src) { fb('w', 'Primero elige la canción', ''); return; }
+  stop(true); audio();
+  if (!songBuf) { fb('w', 'La canción aún se está preparando', 'Espera unos segundos y vuelve a probar'); if (songBlob) decodeSong(songBlob); return; }
+  if (bufPlay(st.soff || 0, ctx.currentTime + .05, 1)) { $('songtest').textContent = '■ Parar prueba'; const me = bsrc; setTimeout(() => { if (bsrc === me) { bufStop(); $('songtest').textContent = '🔊 Probar la canción'; } }, 8000); }
+  else fb('w', 'La canción aún se está preparando', 'Espera unos segundos y vuelve a probar');
+};
+$('songvol').oninput = e => { st.svol = +e.target.value; song.volume = st.svol; if (bgain) bgain.gain.value = st.svol; save(); };
 $('sfine').oninput = e => { st.sfine = +e.target.value; $('sfinev').textContent = st.sfine; save(); lenTable(); };
 $('sbpm').onchange = e => { const v = +e.target.value; if (v >= 60 && v <= 200) { st.sbpm = v; save(); lenTable(); } else syncUI(); };
 function relayout() { makeBars(st.lens); const s0 = SEC.find(x => x.a <= st.range[0] && st.range[0] < x.b) || SEC[0]; st.range = [s0.a, s0.b]; save(); chips(); renderScore(); lenTable(); if (!R) showPreview(); }

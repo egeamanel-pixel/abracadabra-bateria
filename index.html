@@ -6,7 +6,7 @@
 <title>Abracadabra en la batería</title>
 <meta name="claude:search" content="Aplicación para que una niña aprenda a tocar en batería electrónica un arreglo fácil de la canción pop Abracadabra. Muestra la batería dibujada con el tambor o plato que toca iluminado, una partitura de batería que avanza con manos y pie indicados, y juzga cada golpe como antes, justo o tarde por MIDI USB, teclado, pantalla o micrófono. Permite repetir partes en bucle, bajar la velocidad y ver puntuaciones, como un juego de ritmo o un profesor de batería.">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<script>window.addEventListener('error',function(e){var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent='Error: '+(e.message||e)+' (línea '+(e.lineno||'?')+')';}});</script>
+<script>window.addEventListener('error',function(e){if(!e.lineno||/^Script error/i.test(e.message||''))return;var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent='Error: '+(e.message||e)+' (línea '+(e.lineno||'?')+')';}});</script>
 <style>
 :root{color-scheme:dark;--bg:#14070b;--bg2:#1e0b13;--card:#2a1220;--line:#4d2638;--ink:#fff4f2;--mut:#d9b8c0;--acc:#ff2d55;--gold:#ffd447;--ok:#3ee07f;--mid:#ffc93d;--late:#ff9b3d;--bad:#ff5a5a;--paper:#fffaf4}
 *{box-sizing:border-box;min-width:0}
@@ -181,7 +181,7 @@ ol{padding-left:20px}
   <div class="grid">
     <div class="card kitc">
       <svg id="kit" viewBox="0 0 410 240" role="group" aria-label="Batería: toca un tambor o plato"></svg>
-      <div class="row" style="justify-content:center;margin-top:6px"><button id="micbtn2">🎤 Usar micrófono</button></div>
+      <div class="row" style="justify-content:center;margin-top:6px"><button id="micbtn2">🎤 Usar micrófono</button><button id="miccal2" hidden>🎚️ Ajustar micrófono</button></div>
       <p class="mut small" id="inmsg" style="text-align:center;margin:4px 0 0">Toca los tambores en la pantalla o con el teclado. Conecta la batería en «Batería y ajustes».</p>
     </div>
     <div class="card ctlc">
@@ -308,7 +308,7 @@ ol{padding-left:20px}
       <p class="small">Con el teclado del ordenador:</p>
       <div id="keys" class="small"></div>
       <p class="small" style="margin-top:12px"><b>Micrófono</b> (solo mide el momento, no qué tambor): mejor con auriculares para que no oiga el clic.</p>
-      <div class="row"><button id="micbtn">Usar micrófono</button><span id="micst" class="mut small"></span></div>
+      <div class="row"><button id="micbtn">Usar micrófono</button><button id="miccal" hidden>🎚️ Ajustar micrófono</button><span id="micst" class="mut small"></span></div>
       <label for="sens" class="small">Sensibilidad</label>
       <input type="range" id="sens" min="0.05" max="0.6" step="0.01">
       <div aria-hidden="true" style="height:12px;border-radius:6px;background:#0f0408;border:1px solid var(--line);overflow:hidden"><div id="miclvl" style="height:100%;width:0;background:var(--ok)"></div></div>
@@ -414,7 +414,7 @@ function makeBars(lens) {
 const ORIG = 126;
 
 /* ---------- Estado guardado ---------- */
-const DEF = {bpm:70, level:1, metro:true, guide:false, loop:true, auto:true, cal:0, sens:0.25,
+const DEF = {micFloor:0, bpm:70, level:1, metro:true, guide:false, loop:true, auto:true, cal:0, sens:0.25,
   map:Object.fromEntries(ORDER.map(k => [k, INST[k].midi.slice()])), best:{}, range:[0,8], midiOk:false, manual:false, view:'lanes', pmode:'practice', learned:{}, lens:null, soff:null, sfine:0, sbpm:126, svol:0.8, withsong:false};
 let st;
 try { st = {...DEF, ...JSON.parse(localStorage.getItem('abra-bat-v1') || '{}')}; } catch (e) { st = {...DEF}; }
@@ -1058,10 +1058,40 @@ if (st.midiOk) midiOn(true);
 let MIC = null, MIC_NODES = [];
 function micStop() {
   if (!MIC) return;
-  clearInterval(MIC.iv); MIC.stream.getTracks().forEach(t => t.stop()); MIC = null; MIC_WANTED = false;
+  clearInterval(MIC.iv); if (MIC.node) MIC.node.port.onmessage = null; MIC.stream.getTracks().forEach(t => t.stop()); MIC = null; MIC_WANTED = false;
+  $('miccal').hidden = true; $('miccal2').hidden = true;
   MIC_NODES.forEach(n => { try { n.disconnect(); } catch (e) {} }); MIC_NODES = [];
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   $('micbtn').textContent = 'Usar micrófono'; $('micbtn2').textContent = '🎤 Usar micrófono'; $('micst').textContent = ''; $('miclvl').style.width = '0';
+}
+const ONSET_WORKLET = `class Onset extends AudioWorkletProcessor {
+  constructor() { super(); this.avg = .001; this.prev = 0; this.last = -1; this.floor = .012; this.ratio = 2.5; this.pk = 0; this.n = 0;
+    this.port.onmessage = e => Object.assign(this, e.data); }
+  process(inputs) {
+    const x = inputs[0] && inputs[0][0];
+    if (!x) return true;
+    let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+    const e = Math.sqrt(s / x.length), t = currentTime;
+    if (e > this.floor && e > this.avg * this.ratio && e > this.prev * 1.2 && t - this.last > .07) { this.last = t; this.port.postMessage({t, e}); }
+    this.avg = this.avg * .995 + e * .005; this.prev = e;
+    if (e > this.pk) this.pk = e;
+    if (++this.n % 8 === 0) { this.port.postMessage({lvl: this.pk}); this.pk = 0; }
+    return true;
+  }
+}
+registerProcessor('onset', Onset);`;
+const micFloor = () => (st.micFloor || .012) * Math.max(.25, 1.5 - st.sens * 2);
+let micCount = 0, MCAL = null;
+function micOnset(tAudio) {
+  micCount++;
+  $('micst').textContent = `Escuchando · ${micCount} golpes oídos`;
+  if (MCAL) return;
+  hit(null, performance.now() - Math.max(0, ctx.currentTime - tAudio) * 1000, 'mic');
+  if (!R || R.mode !== 'play') flashAny();
+}
+function micLevel(v) {
+  $('miclvl').style.width = Math.min(100, Math.sqrt(v) * 160) + '%';
+  if (MCAL) MCAL.lv.push(v);
 }
 async function micStart() {
   MIC_WANTED = true; stop(true);
@@ -1073,38 +1103,71 @@ async function micStart() {
     if (ctx) { try { await ctx.close(); } catch (e) {} ctx = null; }
     audio();
     if (ctx.state !== 'running') { try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (e) {} }
-    const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0;
     const src = ctx.createMediaStreamSource(stream), mute = ctx.createGain();
-    mute.gain.value = 0;
-    src.connect(an); an.connect(mute); mute.connect(ctx.destination); // Safari solo procesa lo que llega a la salida
-    MIC_NODES = [src, an, mute];
-    const buf = new Float32Array(an.fftSize);
-    let avg = .002, prev = 0, last = 0, count = 0, shown = 0;
-    const iv = setInterval(() => {
-      an.getFloatTimeDomainData(buf);
-      let e = 0; for (let i = buf.length >> 1; i < buf.length; i++) e += buf[i] * buf[i];
-      e = Math.sqrt(e / (buf.length >> 1));
-      const now = performance.now(), k = .6 - st.sens;
-      const ratio = 1.4 + k * 5, floor = .008 + k * .08;
-      if (e > floor && e > avg * ratio && e > prev * 1.15 && now - last > 70) {
-        last = now; count++;
-        $('micst').textContent = `Escuchando · ${count} golpes oídos`;
-        hit(null, now - 4, 'mic');
-        if (!R || R.mode !== 'play') flashAny();
-      }
-      avg = avg * .993 + e * .007; prev = e;
-      if (now - shown > 60) { shown = now; $('miclvl').style.width = Math.min(100, e * 400) + '%'; }
-    }, 5);
-    MIC = {stream, iv};
+    mute.gain.value = 0; mute.connect(ctx.destination); // Safari solo procesa lo que llega a la salida
+    let iv = 0, node = null;
+    try {
+      // Detector dentro del motor de audio: mide cada golpe con precisión de milisegundos
+      const url = URL.createObjectURL(new Blob([ONSET_WORKLET], {type:'application/javascript'}));
+      await ctx.audioWorklet.addModule(url);
+      node = new AudioWorkletNode(ctx, 'onset');
+      node.port.onmessage = e => { const d = e.data; if (d.lvl !== undefined) micLevel(d.lvl); else micOnset(d.t); };
+      node.port.postMessage({floor:micFloor()});
+      src.connect(node); node.connect(mute);
+      MIC_NODES = [src, node, mute];
+    } catch (err) {
+      // Plan B: medir cada 5 ms
+      const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0;
+      src.connect(an); an.connect(mute); MIC_NODES = [src, an, mute];
+      const buf = new Float32Array(an.fftSize);
+      let avg = .001, prev = 0, last = 0, pk = 0, n = 0;
+      iv = setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        let e = 0; for (let i = buf.length >> 1; i < buf.length; i++) e += buf[i] * buf[i];
+        e = Math.sqrt(e / (buf.length >> 1));
+        const now = ctx.currentTime;
+        if (e > micFloor() && e > avg * 2.5 && e > prev * 1.2 && now - last > .07) { last = now; micOnset(now - .003); }
+        avg = avg * .993 + e * .007; prev = e; pk = Math.max(pk, e);
+        if (++n % 4 === 0) { micLevel(pk); pk = 0; }
+      }, 5);
+    }
+    MIC = {stream, iv, node};
+    micCount = 0;
     $('micbtn').textContent = 'Apagar micrófono'; $('micbtn2').textContent = '🎤 Micrófono encendido'; $('micst').textContent = 'Escuchando…';
+    $('miccal').hidden = false; $('miccal2').hidden = false;
+    $('inmsg').textContent = st.micFloor ? '🎤 Micrófono: mide cuándo golpeas (no qué pad).' : '🎤 Pulsa «Ajustar micrófono» para que oiga bien tus golpes.';
     if (ctx.state !== 'running') { $('micst').textContent = 'Toca la pantalla una vez para activar el sonido'; $('inmsg').textContent = '👆 Toca la pantalla una vez para activar el micrófono'; }
-    $('inmsg').textContent = '🎤 Micrófono: mide cuándo golpeas (no qué pad).';
   } catch (e) { MIC_WANTED = false; $('micst').textContent = 'No hay permiso para el micrófono (' + (e && e.name || e) + '). En el iPad: Ajustes › Safari › Micrófono › Permitir.'; showDl(); }
+}
+/* Ajuste automático: mide el ruido de la habitación y la fuerza de sus golpes */
+async function micCalibrate() {
+  if (!MIC) { await micStart(); if (!MIC) return; }
+  audio();
+  const say = (a2, b2) => { fb('i', a2, b2); $('micst').textContent = a2 + ' ' + (b2 || ''); };
+  MCAL = {lv:[]};
+  say('🤫 Silencio…', 'No toques nada durante 2 segundos');
+  await new Promise(r => setTimeout(r, 2000));
+  const quiet = MCAL.lv.slice().sort((x, y) => x - y), noise = quiet[Math.floor(quiet.length * .9)] || .001;
+  MCAL.lv = [];
+  say('🥁 ¡Ahora golpea la caja 8 veces!', 'Unos golpes fuertes y otros flojitos');
+  sound('click', ctx.currentTime + .05, 2);
+  await new Promise(r => setTimeout(r, 6000));
+  const lv = MCAL.lv, peaks = [];
+  for (let i = 1; i < lv.length - 1; i++) if (lv[i] > noise * 3 && lv[i] >= lv[i - 1] && lv[i] >= lv[i + 1]) peaks.push(lv[i]);
+  MCAL = null;
+  if (peaks.length < 3) { say('No he oído bien los golpes', 'Acerca el iPad a la batería y vuelve a pulsar «Ajustar micrófono»'); return; }
+  peaks.sort((x, y) => x - y);
+  const soft = peaks[Math.floor(peaks.length * .2)];
+  st.micFloor = Math.max(noise * 2.5, soft * .35, .002); st.sens = .25; save(); syncUI();
+  if (MIC.node) MIC.node.port.postMessage({floor:micFloor()});
+  say('✅ Micrófono ajustado', 'Ya oigo bien tus golpes. Si aún se le escapa alguno, sube la sensibilidad.');
+  $('inmsg').textContent = '🎤 Micrófono: mide cuándo golpeas (no qué pad).';
 }
 function flashAny() { const p = $('kit'); p.style.filter = 'brightness(1.4)'; setTimeout(() => p.style.filter = '', 90); }
 $('micbtn').onclick = () => MIC ? micStop() : micStart();
 $('micbtn2').onclick = () => MIC ? micStop() : micStart();
-$('sens').oninput = e => { st.sens = +e.target.value; save(); };
+$('miccal').onclick = $('miccal2').onclick = () => micCalibrate();
+$('sens').oninput = e => { st.sens = +e.target.value; save(); if (MIC && MIC.node) MIC.node.port.postMessage({floor:micFloor()}); };
 
 /* ---------- Calibración ---------- */
 let CAL = null;

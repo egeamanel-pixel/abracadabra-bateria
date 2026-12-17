@@ -472,10 +472,10 @@ function setNext(keys, soon) {
 }
 
 /* ---------- Sonido (sintetizado) ---------- */
-let ctx, master, noise;
+let ctx, master, noise, MIC_WANTED = false;
 function audio() {
   if (!ctx) {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = MIC_WANTED ? 'play-and-record' : 'playback'; } catch (e) {}
     ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
     master = ctx.createGain(); master.gain.value = .8; master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
@@ -868,21 +868,29 @@ $('midibtn').onclick = () => midiOn(false);
 if (st.midiOk) midiOn(true);
 
 /* ---------- Micrófono ---------- */
-let MIC = null;
+let MIC = null, MIC_NODES = [];
 function micStop() {
   if (!MIC) return;
-  clearInterval(MIC.iv); MIC.stream.getTracks().forEach(t => t.stop()); MIC = null;
+  clearInterval(MIC.iv); MIC.stream.getTracks().forEach(t => t.stop()); MIC = null; MIC_WANTED = false;
+  MIC_NODES.forEach(n => { try { n.disconnect(); } catch (e) {} }); MIC_NODES = [];
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   $('micbtn').textContent = 'Usar micrófono'; $('micbtn2').textContent = '🎤 Usar micrófono'; $('micst').textContent = ''; $('miclvl').style.width = '0';
 }
 async function micStart() {
+  MIC_WANTED = true; stop(true);
   try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {}
-  audio();
+  $('micst').textContent = 'Pidiendo permiso…';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
-    if (ctx.state !== 'running') await ctx.resume();
+    // En iPad el motor de sonido tiene que crearse DESPUÉS de abrir el micrófono
+    if (ctx) { try { await ctx.close(); } catch (e) {} ctx = null; }
+    audio();
+    if (ctx.state !== 'running') { try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (e) {} }
     const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0;
-    ctx.createMediaStreamSource(stream).connect(an);
+    const src = ctx.createMediaStreamSource(stream), mute = ctx.createGain();
+    mute.gain.value = 0;
+    src.connect(an); an.connect(mute); mute.connect(ctx.destination); // Safari solo procesa lo que llega a la salida
+    MIC_NODES = [src, an, mute];
     const buf = new Float32Array(an.fftSize);
     let avg = .002, prev = 0, last = 0, count = 0, shown = 0;
     const iv = setInterval(() => {
@@ -902,8 +910,9 @@ async function micStart() {
     }, 5);
     MIC = {stream, iv};
     $('micbtn').textContent = 'Apagar micrófono'; $('micbtn2').textContent = '🎤 Micrófono encendido'; $('micst').textContent = 'Escuchando…';
+    if (ctx.state !== 'running') { $('micst').textContent = 'Toca la pantalla una vez para activar el sonido'; $('inmsg').textContent = '👆 Toca la pantalla una vez para activar el micrófono'; }
     $('inmsg').textContent = '🎤 Micrófono: mide cuándo golpeas (no qué pad).';
-  } catch (e) { $('micst').textContent = 'No hay permiso para el micrófono aquí. Ábrela en Safari desde su dirección web.'; showDl(); }
+  } catch (e) { MIC_WANTED = false; $('micst').textContent = 'No hay permiso para el micrófono (' + (e && e.name || e) + '). En el iPad: Ajustes › Safari › Micrófono › Permitir.'; showDl(); }
 }
 function flashAny() { const p = $('kit'); p.style.filter = 'brightness(1.4)'; setTimeout(() => p.style.filter = '', 90); }
 $('micbtn').onclick = () => MIC ? micStop() : micStart();
